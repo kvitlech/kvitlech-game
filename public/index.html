@@ -19,6 +19,7 @@
     --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{margin:0}
   html{background:var(--bg3)}
   body{min-height:100vh;color:var(--ink);font:16px/1.45 var(--sans);
@@ -67,8 +68,6 @@
     width:66px;height:96px;border-radius:9px;background:var(--paper);color:var(--paper-ink);
     font:900 36px var(--serif);box-shadow:0 3px 0 #cdbf9f,0 8px 16px rgba(0,0,0,.35);user-select:none}
   .card b{position:relative;z-index:1}
-  .card .heb{position:absolute;top:5px;right:7px;font:700 13px var(--serif);direction:rtl;z-index:1}
-  .card .heb.b{top:auto;bottom:5px;left:7px;right:auto;transform:rotate(180deg)}
   .card .sub{position:absolute;bottom:16px;left:0;right:0;text-align:center;font:600 9px var(--sans);color:#8b7350;letter-spacing:.3px}
   .card.framed{background:#f9ecca}
   .card.framed::before{content:'';position:absolute;inset:6px;border:2px solid var(--gold-d);border-radius:5px;
@@ -76,10 +75,9 @@
   .card.back{background:#7a2131;border:3px solid var(--paper);
     background-image:repeating-linear-gradient(45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px),repeating-linear-gradient(-45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px)}
   .card.big{width:86px;height:126px;font-size:50px;border-radius:11px}
-  .card.big .heb{font-size:16px}
   .card.big .sub{font-size:10px;bottom:22px}
   .card.mini{width:26px;height:38px;font-size:15px;border-radius:5px;box-shadow:0 1px 0 #cdbf9f,0 2px 5px rgba(0,0,0,.3)}
-  .card.mini .heb,.card.mini .sub{display:none}
+  .card.mini .sub{display:none}
   .card.mini.framed::before{inset:2px;border-width:1px;border-radius:3px;box-shadow:none}
   .card.mini.back{border-width:2px}
   .card.new{animation:deal .45s cubic-bezier(.2,.8,.3,1.2)}
@@ -88,7 +86,7 @@
   .minis{display:flex;gap:4px;flex-wrap:wrap;min-height:38px;margin:6px 0 4px}
 
   /* table */
-  .bankbox{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bankbox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .bank-num{font:900 38px var(--serif);color:var(--gold);line-height:1}
   .chip-ico{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-right:.25em;
     background:radial-gradient(circle at 50% 50%,#f3d27a 0 35%,#b8862a 36% 48%,#f3d27a 49% 62%,#9b6f1f 63%)}
@@ -129,6 +127,13 @@
   .plist li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
   .plist li:first-child{border-top:0}
   .plist .nm{flex:1;font-weight:600}
+  .rules-line{font-size:13px;color:#d9c79f;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .hostrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .hostrow select{flex:1 1 140px;width:auto;padding:9px 12px;font-size:15px}
+  .field{margin-bottom:14px}
+  .field small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+  .field .row select{flex:1 1 160px;width:auto}
+  .field .row input{width:110px}
   .note{background:rgba(217,171,66,.12);border:1px solid rgba(217,171,66,.35);border-radius:12px;padding:10px 12px;color:#f0dcae;font-size:14px;margin-top:10px}
 
   /* modal + toast */
@@ -160,7 +165,6 @@ const store = {
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-const HEB = ['', 'א','ב','ג','ד','ה','ו','ז','ח','ט','י','יא','יב'];
 function totals(cards){ let s=new Set([0]); for(const c of cards){ const o=c===12?[12,10,9]:[c]; const n=new Set(); for(const t of s) for(const x of o) n.add(t+x); s=n; } return [...s].sort((a,b)=>a-b); }
 function best(cards){ const ok=totals(cards).filter(t=>t<=21); return ok.length?Math.max(...ok):null; }
 
@@ -171,9 +175,9 @@ function toast(msg, ok){ const t=document.getElementById('toast'); t.textContent
 const params = new URLSearchParams(location.search);
 let code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
 let token = code ? store.get('kv_tok_' + code) : null;
-let S = null, recvAt = 0, es = null, busy = false, screen = '', modal = null, leaveArmed = false;
+let S = null, recvAt = 0, es = null, busy = false, screen = '', leaveArmed = false;
 const regions = {};
-const draft = { bet: null, betKey: '', bank: null };
+const draft = { bet: null, betKey: '', bank: null, firstBanker: '', newBanker: '' };
 let lastCardCount = 0, newCard = false;
 
 async function api(path, body){
@@ -183,11 +187,25 @@ async function api(path, body){
   return data;
 }
 async function act(type, extra){
-  if (busy) return;
+  if (busy) return false;
   busy = true;
-  try { await api('act', { room: code, token, type, ...extra }); }
-  catch (e) { toast(e.message); }
+  try { await api('act', { room: code, token, type, ...extra }); return true; }
+  catch (e) { toast(e.message); return false; }
   finally { busy = false; }
+}
+function openModal(inner){
+  let m = document.getElementById('modal-root');
+  if (!m) { m = document.createElement('div'); m.id = 'modal-root'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="modal" data-act="closeModal"><div class="sheet" data-stop>${inner}</div></div>`;
+}
+function closeModal(){ const m = document.getElementById('modal-root'); if (m) m.innerHTML = ''; }
+function rulesSummary(s){
+  return [
+    s.maxBet ? `Max bet ${s.maxBet}` : 'No max bet',
+    s.raiseMode === 'none' ? 'No raising' : s.raiseMode === 'limit' ? `Raise up to ${s.raiseStep} per card` : 'Raise any amount',
+    s.lowerMode === 'none' ? 'No lowering' : s.lowerMode === 'limit' ? `Lower up to ${s.lowerStep} per card` : 'Lower any amount',
+    s.topUp === 'anytime' ? 'Take chips any time' : s.topUp === 'whenOut' ? 'Refill when out of chips' : 'No extra chips',
+  ].join(' · ');
 }
 
 function connect(){
@@ -222,7 +240,7 @@ function cardHtml(v, size, isNew){
   const cls = 'card' + (size ? ' ' + size : '') + (isNew ? ' new' : '');
   if (v == null) return `<span class="${cls} back"></span>`;
   const fr = (v === 2 || v === 11) ? ' framed' : '';
-  return `<span class="${cls}${fr}"><span class="heb">${HEB[v]}</span><b>${v}</b>${v===12?'<span class="sub">12 · 10 · 9</span>':''}<span class="heb b">${HEB[v]}</span></span>`;
+  return `<span class="${cls}${fr}"><b>${v}</b>${v===12?'<span class="sub">12 · 10 · 9</span>':''}</span>`;
 }
 function totalText(cards){
   if (!cards.length) return '';
@@ -267,12 +285,56 @@ function skipBtn(target){
   if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.</p>`;
   return `<button class="btn alt sm" data-act="skip">Skip ${esc(target.name)}${off ? ' (offline)' : ''}</button>`;
 }
+function canTakeChips(){
+  const m = me();
+  return !!m && S.settings.topUp === 'anytime' && S.phase !== 'lobby' && !['playing','stood'].includes(m.status);
+}
 function rebuyBtn(){
   const m = me();
-  if (!m || m.chips > 0) return '';
+  if (!m || m.chips > 0 || S.phase === 'lobby') return '';
   if (['playing','stood'].includes(m.status)) return '';
+  if (S.settings.topUp === 'off') return `<div class="note">You're out of chips, and taking more is turned off at this table.</div>`;
+  if (S.settings.topUp === 'anytime') return `<div class="note">You're out of chips. <button class="btn sm" data-act="chipsModal" style="margin-left:6px">Take more chips</button></div>`;
   if (isBanker() && S.bank > 0) return '';
   return `<div class="note">You're out of chips. <button class="btn sm" data-act="rebuy" style="margin-left:6px">Take a fresh ${S.settings.startChips}</button></div>`;
+}
+function hostBankerRow(){
+  if (!isHost() || (S.phase !== 'bank' && S.phase !== 'results')) return '';
+  const others = S.players.filter(p => p.id !== S.bankerId);
+  if (!others.length) return '';
+  if (!others.some(p => p.id === draft.newBanker)) draft.newBanker = others[0].id;
+  return `<div class="hostrow"><span class="muted small">Host: make</span>
+    <select data-change="newBanker">${others.map(p => `<option value="${p.id}" ${p.id===draft.newBanker?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+    <button class="btn alt sm" data-act="setBanker">the banker</button></div>`;
+}
+function settingsModalHtml(){
+  const s = S.settings, lobby = S.phase === 'lobby';
+  const locked = S.phase === 'play' || S.phase === 'banker';
+  const opt = (v, cur, label) => `<option value="${v}" ${v===cur?'selected':''}>${label}</option>`;
+  return `<h2>Table rules</h2>
+    <p class="muted small" style="margin-top:0">Only you (the host) can change these. Everyone sees them at the top of the table.</p>
+    ${lobby ? `<div class="field"><label for="st-start">Everyone starts with</label><input id="st-start" type="number" inputmode="numeric" min="10" max="100000" value="${s.startChips}"></div>` : ''}
+    <div class="field"><label for="st-max">Max bet per player</label>
+      <input id="st-max" type="number" inputmode="numeric" min="1" placeholder="No limit" value="${s.maxBet || ''}">
+      <small>The most one player can have bet on a hand. Leave empty for no limit.</small></div>
+    <div class="field"><label for="st-raise">Raising before a new card</label>
+      <div class="row"><select id="st-raise" data-toggle="st-raise-w">${opt('any',s.raiseMode,'Any amount')}${opt('limit',s.raiseMode,'Limited per card')}${opt('none',s.raiseMode,'Not allowed')}</select>
+      <span id="st-raise-w" class="row" style="gap:8px" ${s.raiseMode==='limit'?'':'hidden'}>up to <input id="st-raise-step" type="number" inputmode="numeric" min="1" value="${s.raiseStep}"> chips</span></div></div>
+    <div class="field"><label for="st-lower">Lowering before a new card</label>
+      <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,'Not allowed')}${opt('limit',s.lowerMode,'Limited per card')}${opt('any',s.lowerMode,'Any amount')}</select>
+      <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>up to <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> chips</span></div>
+      <small>Bets never go below 1.</small></div>
+    <div class="field"><label for="st-topup">Taking more chips</label>
+      <select id="st-topup">${opt('anytime',s.topUp,'Any amount, any time (between hands)')}${opt('whenOut',s.topUp,`Only when out — a fresh ${s.startChips}`)}${opt('off',s.topUp,'Not allowed')}</select></div>
+    ${locked ? '<div class="note" style="margin-bottom:12px">A round is being played. You can save changes once it ends.</div>' : ''}
+    <div class="row"><button class="btn" data-act="saveSettings" ${locked?'disabled':''}>Save rules</button><button class="btn alt" data-act="closeModal">Cancel</button></div>`;
+}
+function chipsModalHtml(){
+  return `<h2>Take more chips</h2>
+    <p class="muted" style="margin-top:0">Play chips only. Everyone can see how many extra chips each player has taken.</p>
+    <div class="field"><label for="tk-amt">How many?</label><input id="tk-amt" type="number" inputmode="numeric" min="1" max="100000" value="${S.settings.startChips}"></div>
+    <div class="quick" style="justify-content:flex-start">${[10,50,100,500,1000].map(n => `<button class="btn alt sm" data-act="tkset" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="takeChips">Take chips</button><button class="btn alt" data-act="closeModal">Cancel</button></div>`;
 }
 
 // ---------------------------------------------------------------- screens
@@ -312,6 +374,8 @@ function topbarHtml(){
     <div class="brand">Kvitlech</div>
     <div class="row" style="gap:6px">
       ${connected ? '' : '<span class="pill warn">Reconnecting…</span>'}
+      ${canTakeChips() ? '<button class="pill" data-act="chipsModal" title="Take more chips">+ Chips</button>' : ''}
+      ${isHost() ? '<button class="pill" data-act="settingsModal" title="Table rules">⚙ Rules</button>' : ''}
       <button class="pill" data-act="share" title="Invite friends">Table ${esc(S.code)} ⤴</button>
       <button class="pill" data-act="rules" aria-label="How to play">?</button>
     </div>
@@ -326,7 +390,8 @@ function lobbyRegions(){
       ${p.id===S.hostId?'<span class="tag gold">host</span>':''}
       ${host && p.id!==S.you ? `<button class="btn alt sm" data-act="kick" data-id="${p.id}">Remove</button>` : ''}
     </li>`).join('');
-  const opts = [20,50,100,200,500,1000].map(n => `<option value="${n}" ${n===S.settings.startChips?'selected':''}>${n} chips</option>`).join('');
+  if (draft.firstBanker && !P(draft.firstBanker)) draft.firstBanker = '';
+  const bankerOpts = `<option value="">Random player</option>` + S.players.map(p => `<option value="${p.id}" ${p.id===draft.firstBanker?'selected':''}>${esc(p.name)}</option>`).join('');
   return {
     a: `<div class="panel center">
           <div class="muted small">Table code</div>
@@ -336,13 +401,15 @@ function lobbyRegions(){
         </div>`,
     b: `<div class="panel"><h3>Players (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
     c: `<div class="panel">
+          <h3>Table rules</h3>
+          <p style="margin:0">Everyone starts with <b>${S.settings.startChips}</b> chips.</p>
+          <p class="muted small" style="margin:4px 0 0">${rulesSummary(S.settings)}</p>
           ${host ? `
-            <label for="startChips">Everyone starts with</label>
-            <select id="startChips" data-change="settings">${opts}</select>
-            <div style="height:12px"></div>
+            <button class="btn alt sm" data-act="settingsModal" style="margin-top:10px">⚙ Change rules</button>
+            <div class="field" style="margin:16px 0 12px"><label for="firstBanker">First banker</label>
+              <select id="firstBanker" data-change="firstBanker">${bankerOpts}</select></div>
             <button class="btn full" data-act="start" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Waiting for at least one more player…':'Start the game'}</button>
-            <p class="muted small center" style="margin:10px 0 0">A random player becomes the first banker.</p>
-          ` : `<p class="center" style="margin:4px 0">Everyone starts with <b>${S.settings.startChips}</b> chips.<br><span class="muted">Waiting for ${esc(P(S.hostId)?.name || 'the host')} to start the game…</span></p>`}
+          ` : `<p class="center muted" style="margin:14px 0 0">Waiting for ${esc(P(S.hostId)?.name || 'the host')} to start the game…</p>`}
         </div>`,
     d: '',
     e: leaveHtml(),
@@ -367,7 +434,7 @@ function tableRegions(){
         <span class="nm">${esc(p.name)}${p.id===S.you?' <i>(you)</i>':''}</span>
         ${p.id===S.bankerId?'<span class="tag gold">banker</span>':''}
       </div>
-      <div class="chips"><span class="chip-ico"></span>${p.chips}${p.rebuys?` <span class="muted small">· ${p.rebuys} refill${p.rebuys>1?'s':''}</span>`:''}</div>
+      <div class="chips"><span class="chip-ico"></span>${p.chips}${p.taken?` <span class="muted small">· took ${p.taken}</span>`:''}</div>
       <div class="minis">${minis}</div>
       <div class="st ${cls}">${txt || '&nbsp;'}</div>
     </div>`;
@@ -379,6 +446,7 @@ function tableRegions(){
         <div><span class="muted">Banker:</span> <b>${esc(banker ? banker.name : '—')}</b>${isBanker()?' <span class="muted">(you)</span>':''}</div>
         <div class="muted small">${S.round ? `Round ${S.round}` : ''}${S.phase==='play'||S.phase==='banker' ? ` · open bets ${S.openBets} · ${S.deck} cards left` : ''}</div>
       </div>
+      <div class="rules-line" style="flex-basis:100%">${rulesSummary(S.settings)}</div>
     </div>`;
 
   // my hand
@@ -442,8 +510,8 @@ function actionsHtml(){
   const wrap = inner => `<div class="panel actions">${inner}</div>`;
 
   if (S.phase === 'bank') {
-    if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
-    if (m.chips < 1) return wrap(`<div class="turn-banner center">You're the banker</div><p class="center">You have no chips to put in the bank.</p><div class="row"><button class="btn" data-act="rebuy">Take a fresh ${S.settings.startChips} chips</button><button class="btn alt" data-act="closeBank">Pass the bank on</button></div>`);
+    if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…</p><div class="center">${skipBtn(banker)}</div>${hostBankerRow()}`) + rebuyBtnWrap();
+    if (m.chips < 1) return wrap(`<div class="turn-banner center">You're the banker</div><p class="center">You have no chips to put in the bank.</p><div class="row">${S.settings.topUp==='off'?'':`<button class="btn" data-act="${S.settings.topUp==='anytime'?'chipsModal':'rebuy'}">Take more chips</button>`}<button class="btn alt" data-act="closeBank">Pass the bank on</button></div>${hostBankerRow()}`);
     if (draft.bank == null || draft.bank > m.chips) draft.bank = Math.min(m.chips, S.settings.startChips);
     draft.bank = Math.max(1, draft.bank);
     return wrap(`<div class="center">
@@ -456,31 +524,35 @@ function actionsHtml(){
           <button class="btn alt sm" data-act="bankset" data-v="${m.chips}">All ${m.chips}</button>
         </div>
       </div>
-      <div class="row"><button class="btn" data-act="openBank">Open the bank & deal</button><button class="btn alt" data-act="closeBank">I don't want to bank</button></div>`);
+      <div class="row"><button class="btn" data-act="openBank">Open the bank & deal</button><button class="btn alt" data-act="closeBank">I don't want to bank</button></div>${hostBankerRow()}`);
   }
 
   if (S.phase === 'play') {
     if (S.turnId === S.you) {
       if (S.me.pending != null) return elvaroonHtml(S.me.pending);
-      const capv = S.me.cap, cur = m.bet, min = Math.max(cur, 1);
+      const { min, max: capv } = S.me.range, cur = m.bet;
       const key = S.round + ':' + S.me.cards.length + ':' + cur;
       if (draft.betKey !== key) { draft.betKey = key; draft.bet = cur || Math.min(capv, Math.max(1, Math.round(S.settings.startChips / 20))); }
       draft.bet = Math.min(capv, Math.max(min, draft.bet));
-      const raising = cur > 0 && draft.bet > cur;
+      const raising = cur > 0 && draft.bet > cur, lowering = cur > 0 && draft.bet < cur;
+      const quick = cur
+        ? (min < cur ? `<button class="btn alt sm" data-act="betset" data-v="${min}">Lowest ${min}</button>` : '') +
+          `<button class="btn alt sm" data-act="betset" data-v="${cur}">Keep ${cur}</button>` +
+          (capv > cur ? `<button class="btn alt sm" data-act="betset" data-v="${capv}">Highest ${capv}</button>` : '')
+        : `<button class="btn alt sm" data-act="betset" data-v="1">Min 1</button>` +
+          (capv >= 10 ? `<button class="btn alt sm" data-act="betadd" data-v="5">+5</button>` : '') +
+          `<button class="btn alt sm" data-act="betset" data-v="${capv}">Max ${capv}</button>`;
+      const changeTxt = (min === cur && capv === cur) ? 'You can only keep it for the next card.'
+        : `For the next card you can bet ${min === capv ? min : `${min}–${capv}`}.`;
       return wrap(`<div class="center">
           <div class="turn-banner">Your turn</div>
-          <p class="muted" style="margin:0">${cur ? `Your bet is <b style="color:var(--ink)">${cur}</b>. Keep it or raise it for the next card — or stand.` : 'Place your bet, then take a card or stand. You can raise before each new card.'}</p>
+          <p class="muted" style="margin:0">${cur ? `Your bet is <b style="color:var(--ink)">${cur}</b>. ${changeTxt} Or stand.` : 'Place your bet, then take a card or stand.'}</p>
           <div class="stepper"><button class="btn alt" data-act="bet-" aria-label="less" ${draft.bet<=min?'disabled':''}>−</button><div class="val">${draft.bet}</div><button class="btn alt" data-act="bet+" aria-label="more" ${draft.bet>=capv?'disabled':''}>+</button></div>
-          <div class="quick">
-            <button class="btn alt sm" data-act="betset" data-v="${min}">${cur ? 'Keep' : 'Min'}</button>
-            <button class="btn alt sm" data-act="betadd" data-v="5">+5</button>
-            <button class="btn alt sm" data-act="betadd" data-v="10">+10</button>
-            <button class="btn alt sm" data-act="betset" data-v="${capv}">Max ${capv}</button>
-          </div>
-          <p class="muted small" style="margin:0 0 12px">Most you can bet now: ${capv} (your chips and what's left in the bank).</p>
+          <div class="quick">${quick}</div>
+          <p class="muted small" style="margin:0 0 12px">${cur ? rulesSummary(S.settings).split(' · ').slice(0,3).join(' · ') : `Most you can bet now: ${capv} (table max, your chips and what's left in the bank).`}</p>
         </div>
         <div class="row">
-          <button class="btn" data-act="card">${raising ? `Raise to ${draft.bet} & take a card` : cur ? 'Take a card' : `Bet ${draft.bet} & take a card`}</button>
+          <button class="btn" data-act="card">${raising ? `Raise to ${draft.bet} & take a card` : lowering ? `Lower to ${draft.bet} & take a card` : cur ? 'Take a card' : `Bet ${draft.bet} & take a card`}</button>
           <button class="btn alt" data-act="stand">${cur ? `Stand (bet ${cur})` : `Bet ${draft.bet} & stand`}</button>
         </div>
         ${cur ? '' : '<div class="center"><button class="link" data-act="pass">Sit out this round</button></div>'}`);
@@ -509,7 +581,7 @@ function actionsHtml(){
     } else {
       inner = `<p class="center muted" style="margin:4px 0">Waiting for ${esc(banker?.name||'the banker')} to ${empty ? 'pass the bank' : 'deal the next round'}…</p>`;
     }
-    return wrap(inner) + rebuyBtnWrap();
+    return wrap(inner + hostBankerRow()) + rebuyBtnWrap();
   }
   return '';
 }
@@ -521,14 +593,14 @@ function logHtml(){
 }
 
 function rulesHtml(){
-  return `<div class="modal" data-act="closeModal"><div class="sheet" data-stop>
-    <h2>How to play</h2>
+  return `<h2>How to play</h2>
     <ul>
       <li><b>The deck:</b> 24 cards — two each of 1 to 12. The 2s and 11s have a fancy frame.</li>
       <li><b>The goal:</b> get closer to 21 than the banker without going over.</li>
       <li><b>The banker</b> puts chips in the bank. Everyone else plays against the bank, one at a time, starting to the banker's right.</li>
       <li><b>All cards are secret.</b> Everyone starts with one card that only they can see, and every card after that is dealt the same way.</li>
-      <li><b>Your turn:</b> place a bet. Before each new card you can keep your bet or raise it. Stop (stand) whenever you like.</li>
+      <li><b>Your turn:</b> place a bet. Before each new card you can keep your bet or change it, following this table's rules. Stop (stand) whenever you like.</li>
+      <li><b>Table rules:</b> the host decides the max bet, how much you can raise or lower per card, and whether players can take more chips. They're shown at the top of the table.</li>
       <li><b>The bank limit:</b> all the bets on the table together can't be more than the bank.</li>
       <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
       <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
@@ -536,11 +608,10 @@ function rulesHtml(){
       <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead.</li>
       <li><b>The banker plays last</b> and can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
-      <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also choose to pass the bank between rounds.</li>
-      <li>Out of chips? Take a fresh stack — it's play chips only.</li>
+      <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>
+      <li>Need more chips? If the host allows it, take more — it's play chips only.</li>
     </ul>
-    <button class="btn full" data-act="closeModal">Got it</button>
-  </div></div>`;
+    <button class="btn full" data-act="closeModal">Got it</button>`;
 }
 
 // ---------------------------------------------------------------- render
@@ -564,9 +635,6 @@ function render(){
     setRegion('top', topbarHtml());
     for (const k of ['a','b','c','d','e']) setRegion(k, r[k] || '');
   }
-  let m = document.getElementById('modal-root');
-  if (modal && !m) { m = document.createElement('div'); m.id = 'modal-root'; document.body.appendChild(m); }
-  if (m) m.innerHTML = modal ? rulesHtml() : '';
 }
 
 // ---------------------------------------------------------------- input
@@ -612,10 +680,21 @@ document.addEventListener('click', e => {
     case 'create': return enter('create');
     case 'join': return enter('join');
     case 'newtable': code = ''; history.replaceState(null, '', '/'); screen = ''; return render();
-    case 'rules': modal = 'rules'; return render();
-    case 'closeModal': modal = null; return render();
+    case 'rules': return openModal(rulesHtml());
+    case 'closeModal': return closeModal();
+    case 'settingsModal': return openModal(settingsModalHtml());
+    case 'chipsModal': return openModal(chipsModalHtml());
+    case 'tkset': document.getElementById('tk-amt').value = v; return;
+    case 'takeChips': return act('chips', { amount: Number(document.getElementById('tk-amt').value) }).then(ok => { if (ok) { closeModal(); toast('Chips added.', true); } });
+    case 'saveSettings': {
+      const val = id => document.getElementById(id)?.value;
+      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), topUp: val('st-topup') };
+      if (document.getElementById('st-start')) body.startChips = val('st-start');
+      return act('settings', body).then(ok => { if (ok) { closeModal(); toast('Table rules saved.', true); } });
+    }
+    case 'setBanker': return act('setBanker', { target: draft.newBanker });
     case 'share': return share();
-    case 'start': return act('start');
+    case 'start': return act('start', { banker: draft.firstBanker });
     case 'kick': return act('remove', { target: el.dataset.id });
     case 'leave':
       if (!leaveArmed) { leaveArmed = true; render(); setTimeout(() => { leaveArmed = false; if (S) render(); }, 4000); return; }
@@ -644,11 +723,14 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
-  if (e.target.dataset.change === 'settings') act('settings', { startChips: Number(e.target.value) });
+  const t = e.target;
+  if (t.dataset.change === 'firstBanker') draft.firstBanker = t.value;
+  if (t.dataset.change === 'newBanker') draft.newBanker = t.value;
+  if (t.dataset.toggle) document.getElementById(t.dataset.toggle).hidden = t.value !== 'limit';
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && screen === 'home' && (e.target.id === 'name' || e.target.id === 'code')) enter(code || e.target.id === 'code' || document.getElementById('code')?.value ? 'join' : 'create');
-  if (e.key === 'Escape' && modal) { modal = null; render(); }
+  if (e.key === 'Escape') closeModal();
 });
 
 // ---------------------------------------------------------------- go
