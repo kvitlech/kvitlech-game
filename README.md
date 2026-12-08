@@ -1,0 +1,54 @@
+# Kvitlech Online
+
+An online multiplayer Kvitlech card game. Everyone plays on their own phone or computer and joins with a link or a 5-letter table code. Nobody needs an account. It uses play chips only.
+
+## Put it online for free (about 10 minutes)
+
+You need two free accounts: **GitHub** (stores the files) and **Render** (runs the game). Neither one asks for a credit card.
+
+1. **Unzip** `kvitlech-online.zip` on your computer. You get a folder with `server.js`, `package.json`, `README.md` and a `public` folder.
+2. **Make a GitHub account** at https://github.com/signup.
+3. **Make a new repository:** click **+** at the top right, then **New repository**. Name it `kvitlech`, leave it **Public**, and click **Create repository**.
+4. **Upload the files:** on the new page, click the link **uploading an existing file**. Drag in *everything inside* the unzipped folder (`server.js`, `package.json`, `README.md` and the whole `public` folder). Click **Commit changes**.
+   - Check that you can see `public/index.html` in the list afterwards. If the `public` folder is missing, drag it in again.
+5. **Make a Render account** at https://render.com and choose **Sign in with GitHub**.
+6. **Create the game server:** in Render, click **New +** → **Web Service**. Choose your `kvitlech` repository (allow Render to see it if it asks).
+7. **Fill in the settings:**
+   - Language / Runtime: **Node**
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Instance Type: **Free**
+
+   Then click **Create Web Service** (or **Deploy**).
+8. **Wait 2–3 minutes** until it says **Live**. Your game's address is shown at the top, for example `https://kvitlech-abcd.onrender.com`.
+9. **Play:** open the address, type your name and tap **Create a new table**. Tap **Invite friends** to send the link, or tell friends the address and the table code.
+
+### Good to know about the free plan
+- When nobody has used the game for 15 minutes, Render puts it to sleep. The next visit wakes it up, and that **first load can take about a minute**. After that it's fast.
+- While anyone has the game open, it stays awake.
+- Tables live in the server's memory. If the server sleeps or restarts, open tables are gone and you just create a new one.
+- If you want it always awake, Render's paid plan removes the sleep.
+
+### Changing the game later
+Edit or re-upload a file on GitHub (open the file and click the pencil, or **Add file → Upload files**). Render picks up the change and redeploys by itself in a couple of minutes.
+
+## Try it on your own computer first (optional)
+1. Install Node.js (version 18 or newer) from https://nodejs.org.
+2. Open a terminal in the unzipped folder and run `npm start`.
+3. Open http://localhost:3000. Open it in a second browser (or a private window) to play against yourself.
+
+## How the rules are set up
+- 24 cards: two each of 1–12. The 2s and 11s are framed.
+- A random player is the first banker and chooses how many chips go into the bank.
+- Everyone is dealt one secret card. Every card stays secret. Players see others' cards only when a hand ends early (over 21, exactly 21, natural) and when the round is over.
+- Players take turns starting at the banker's right. You bet, then before each new card you keep or raise the bet. You can stop at any time, or sit out the round before betting.
+- All open bets together can never exceed the bank. The game shows the most you can bet.
+- Over 21 loses at once. Exactly 21 is paid at once. A 12 counts as 12, 10 or 9, and the game always uses the best value.
+- Two framed cards (2s/11s) or two 12s as your first two cards win at once.
+- Elvaroon: if you're at 11 and draw an 11, the game asks whether to keep it or reject it and take the next card.
+- The banker plays last and stops whenever they like. Ties go to the banker. If the banker goes over 21, every open bet wins.
+- Wins are paid even money (your bet back plus the same again).
+- When the bank is empty, the next player to the right becomes banker. The banker may also pass the bank on between rounds.
+- Out of chips? Take a fresh stack (the table shows how many refills each player took).
+
+Choices I made where the rules didn't say: even-money payouts, the banker also wins with a natural (and then beats every open bet), and up to 8 players per table. If someone disconnects on their turn, the others can skip them after 20 seconds. The host can always skip.

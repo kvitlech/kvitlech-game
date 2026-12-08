@@ -1,0 +1,603 @@
+'use strict';
+/*
+ * Kvitlech — online multiplayer server.
+ * No dependencies: run with `node server.js` (Node 18 or newer).
+ * All game rules run here, so each player only ever receives their own cards.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MAX_PLAYERS = 8;
+const OFFLINE_SKIP_MS = 20000;          // others may skip a player offline this long
+const ROOM_IDLE_MS = 3 * 60 * 60 * 1000; // empty rooms are removed after 3 hours
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const rooms = new Map();
+
+class GameError extends Error {}
+const fail = (msg) => { throw new GameError(msg); };
+const toInt = (x) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : NaN; };
+
+// ------------------------------------------------------------------ cards
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function freshDeck() {
+  const d = [];
+  for (let v = 1; v <= 12; v++) d.push(v, v); // 24 cards: two each of 1–12
+  return shuffle(d);
+}
+const isFramed = (v) => v === 2 || v === 11;
+// Every total a hand can make (a 12 counts as 12, 10 or 9).
+function totals(cards) {
+  let set = new Set([0]);
+  for (const c of cards) {
+    const opts = c === 12 ? [12, 10, 9] : [c];
+    const next = new Set();
+    for (const t of set) for (const o of opts) next.add(t + o);
+    set = next;
+  }
+  return [...set].sort((a, b) => a - b);
+}
+// Best total that is not over 21, or null if the hand is over 21 every way.
+function best(cards) {
+  const ok = totals(cards).filter((t) => t <= 21);
+  return ok.length ? Math.max(...ok) : null;
+}
+// First two cards both framed (2s / 11s), or two 12s.
+function isNatural(cards) {
+  return cards.length === 2 &&
+    ((isFramed(cards[0]) && isFramed(cards[1])) || (cards[0] === 12 && cards[1] === 12));
+}
+
+// ------------------------------------------------------------------ rooms & players
+function makeCode() {
+  let c;
+  do {
+    c = '';
+    for (let i = 0; i < 5; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
+  } while (rooms.has(c));
+  return c;
+}
+function createRoom() {
+  const room = {
+    code: makeCode(), players: [], hostId: null, phase: 'lobby',
+    bankerId: null, bank: 0, bankStart: 0, deck: [], discard: [], turnId: null,
+    pending: null, round: 0, log: [], results: null,
+    settings: { startChips: 100 }, clients: new Set(), lastActive: Date.now(),
+  };
+  rooms.set(room.code, room);
+  return room;
+}
+const getPlayer = (room, id) => room.players.find((p) => p.id === id);
+const bankerOf = (room) => getPlayer(room, room.bankerId);
+// Players in seat order starting with the one to the right of `id` (the next seat).
+function seatsAfter(room, id) {
+  const i = room.players.findIndex((p) => p.id === id);
+  const n = room.players.length, out = [];
+  for (let k = 1; k < n; k++) out.push(room.players[(i + k) % n]);
+  return out;
+}
+function log(room, msg) {
+  room.log.push(msg);
+  if (room.log.length > 60) room.log.shift();
+}
+const OPEN = new Set(['playing', 'stood']);
+function openBets(room, exceptId) {
+  return room.players.reduce((s, p) => s + (p.id !== exceptId && OPEN.has(p.status) ? p.bet : 0), 0);
+}
+// Largest total bet this player may have: limited by their chips and by what the bank can still cover.
+function betCap(room, p) {
+  return Math.min(p.bet + p.chips, room.bank - openBets(room, p.id));
+}
+
+function cleanName(room, raw) {
+  let name = String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  if (!name) fail('Please enter your name.');
+  const base = name;
+  let n = 2;
+  while (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+    name = `${base.slice(0, 13)} ${n++}`;
+  }
+  return name;
+}
+function addPlayer(room, rawName) {
+  if (room.players.length >= MAX_PLAYERS) fail(`This table is full (${MAX_PLAYERS} players).`);
+  const p = {
+    id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'),
+    name: cleanName(room, rawName), chips: room.settings.startChips, rebuys: 0,
+    conns: 0, offlineSince: Date.now(), hand: [], bet: 0, paid: 0, roundStart: 0,
+    status: 'out', note: room.phase === 'lobby' ? '' : 'joins next round',
+  };
+  room.players.push(p);
+  if (!room.hostId) room.hostId = p.id;
+  log(room, `${p.name} joined the table.`);
+  return p;
+}
+
+function clearHands(room) {
+  for (const p of room.players) { p.hand = []; p.bet = 0; p.paid = 0; p.status = 'out'; p.note = ''; }
+  room.pending = null; room.turnId = null; room.results = null;
+}
+function toLobby(room) {
+  const b = bankerOf(room);
+  if (b) b.chips += room.bank;
+  room.bank = 0; room.bankerId = null; room.phase = 'lobby';
+  clearHands(room);
+  log(room, 'Back in the lobby — waiting for more players.');
+}
+
+// ------------------------------------------------------------------ game flow
+function startGame(room, actor) {
+  if (actor.id !== room.hostId) fail('Only the host can start the game.');
+  if (room.phase !== 'lobby') fail('The game has already started.');
+  if (room.players.length < 2) fail('You need at least 2 players.');
+  const withChips = room.players.filter((p) => p.chips > 0);
+  const b = (withChips.length ? withChips : room.players)[crypto.randomInt(withChips.length || room.players.length)];
+  room.bankerId = b.id; room.bank = 0; room.phase = 'bank';
+  clearHands(room);
+  log(room, `The game begins! ${b.name} is the first banker.`);
+}
+
+function openBank(room, actor, amountIn) {
+  if (room.phase !== 'bank') fail('The bank is already open.');
+  if (actor.id !== room.bankerId) fail('Only the banker opens the bank.');
+  const amount = toInt(amountIn);
+  if (!(amount >= 1)) fail('The bank must be at least 1 chip.');
+  if (amount > actor.chips) fail(`You only have ${actor.chips} chips.`);
+  actor.chips -= amount;
+  room.bank = amount;
+  log(room, `${actor.name} opens a bank of ${amount} chips.`);
+  startRound(room);
+}
+
+function startRound(room) {
+  const b = bankerOf(room);
+  room.round++;
+  room.deck = freshDeck(); room.discard = []; room.pending = null; room.results = null;
+  room.bankStart = room.bank;
+  for (const p of room.players) {
+    p.hand = []; p.bet = 0; p.paid = 0; p.note = ''; p.roundStart = p.chips;
+    if (p.id === b.id) p.status = 'banker';
+    else if (p.chips > 0) p.status = 'waiting';
+    else { p.status = 'out'; p.note = 'no chips'; }
+  }
+  // Everyone in the round gets one secret card, starting to the banker's right.
+  for (const p of [...seatsAfter(room, b.id), b]) if (p.status !== 'out') p.hand.push(room.deck.pop());
+  room.phase = 'play';
+  log(room, `Round ${room.round}: everyone gets one secret card.`);
+  advanceTurn(room);
+}
+
+function advanceTurn(room) {
+  room.pending = null;
+  const b = bankerOf(room);
+  for (const p of seatsAfter(room, b.id)) {
+    if (p.status !== 'waiting') continue;
+    const cap = betCap(room, p);
+    if (cap < 1) {
+      p.status = 'out';
+      p.note = p.chips < 1 ? 'no chips' : 'bank fully covered';
+      log(room, `${p.name} sits out — ${p.note}.`);
+      continue;
+    }
+    p.status = 'playing';
+    room.turnId = p.id;
+    return;
+  }
+  if (room.players.some((p) => p.status === 'stood')) {
+    room.phase = 'banker';
+    room.turnId = b.id;
+    log(room, `All bets are in. ${b.name} plays the bank.`);
+    return;
+  }
+  finishRound(room);
+}
+
+function drawCard(room) {
+  if (!room.deck.length) {
+    if (!room.discard.length) return null;
+    room.deck = shuffle(room.discard);
+    room.discard = [];
+    log(room, 'The used cards are shuffled back into the deck.');
+  }
+  return room.deck.pop();
+}
+// Elvaroon: at 11, a drawn 11 may be rejected for the next card.
+function elvaroonOffer(room, hand, c) {
+  return c === 11 && totals(hand).includes(11) && !isNatural([...hand, c]) &&
+    (room.deck.length > 0 || room.discard.length > 0);
+}
+
+function mustTurn(room, p, phase) {
+  if (room.phase !== phase || room.turnId !== p.id) fail("It's not your turn.");
+  if (room.pending) fail('First decide whether to keep the 11.');
+}
+function validateBet(room, p, bet) {
+  if (!Number.isFinite(bet) || bet < 1) fail('Bet at least 1 chip.');
+  if (bet < p.bet) fail('You can keep or raise your bet, not lower it.');
+  const cap = betCap(room, p);
+  if (bet > cap) fail(cap === p.bet ? "You can't raise any more right now." : `The most you can bet right now is ${cap}.`);
+}
+function applyBet(room, p, bet) {
+  if (bet <= p.bet) return;
+  const first = p.bet === 0;
+  p.chips -= bet - p.bet;
+  p.bet = bet;
+  log(room, first ? `${p.name} bets ${bet}.` : `${p.name} raises to ${bet}.`);
+}
+
+function playerCard(room, p, betIn) {
+  mustTurn(room, p, 'play');
+  const bet = betIn == null ? p.bet : toInt(betIn);
+  validateBet(room, p, bet);
+  applyBet(room, p, bet);
+  const c = drawCard(room);
+  if (c == null) {
+    log(room, `The deck is empty — ${p.name} stands.`);
+    p.status = 'stood';
+    return advanceTurn(room);
+  }
+  if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
+  giveCard(room, p, c);
+}
+function giveCard(room, p, c) {
+  p.hand.push(c);
+  if (isNatural(p.hand)) { settleWin(room, p, 'natural'); return advanceTurn(room); }
+  if (totals(p.hand).includes(21)) { settleWin(room, p, 'won21'); return advanceTurn(room); }
+  if (best(p.hand) === null) { settleBust(room, p); return advanceTurn(room); }
+  log(room, `${p.name} takes card #${p.hand.length}.`);
+}
+function settleWin(room, p, kind) {
+  room.bank -= p.bet;
+  p.chips += 2 * p.bet;
+  p.paid = p.bet;
+  p.status = kind;
+  room.discard.push(...p.hand);
+  log(room, kind === 'natural'
+    ? `${p.name} has a natural (${p.hand.join(' + ')}) — the bank pays ${p.bet}!`
+    : `${p.name} hits exactly 21 — the bank pays ${p.bet}!`);
+}
+function settleBust(room, p) {
+  room.bank += p.bet;
+  p.status = 'bust';
+  room.discard.push(...p.hand);
+  log(room, `${p.name} goes over 21 and loses ${p.bet} to the bank.`);
+}
+function playerStand(room, p, betIn) {
+  mustTurn(room, p, 'play');
+  if (p.bet === 0) {
+    const bet = toInt(betIn);
+    validateBet(room, p, bet);
+    applyBet(room, p, bet);
+  }
+  p.status = 'stood';
+  log(room, `${p.name} stands.`);
+  advanceTurn(room);
+}
+function playerPass(room, p) {
+  mustTurn(room, p, 'play');
+  if (p.bet > 0) fail("You've already bet — take a card or stand.");
+  p.status = 'out'; p.note = 'sat out';
+  log(room, `${p.name} sits out this round.`);
+  advanceTurn(room);
+}
+function elvaroon(room, p, reject) {
+  const pend = room.pending;
+  if (!pend || pend.id !== p.id) fail('There is nothing to decide.');
+  room.pending = null;
+  let c = pend.card;
+  if (reject) {
+    room.discard.push(c);
+    log(room, `Elvaroon! ${p.name} rejects an 11 and takes the next card.`);
+    c = drawCard(room);
+    if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
+  }
+  if (p.id === room.bankerId) bankerGive(room, p, c); else giveCard(room, p, c);
+}
+
+function bankerCard(room, p) {
+  mustTurn(room, p, 'banker');
+  const c = drawCard(room);
+  if (c == null) { log(room, 'The deck is empty — the banker stands.'); return finishRound(room); }
+  if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
+  bankerGive(room, p, c);
+}
+function bankerGive(room, p, c) {
+  p.hand.push(c);
+  log(room, `${p.name} (banker) takes card #${p.hand.length}.`);
+  // A natural, exactly 21 or going over ends the banker's turn automatically.
+  if (isNatural(p.hand) || totals(p.hand).includes(21) || best(p.hand) === null) finishRound(room);
+}
+function bankerStand(room, p) {
+  mustTurn(room, p, 'banker');
+  log(room, `${p.name} (banker) stands.`);
+  finishRound(room);
+}
+
+function finishRound(room) {
+  const b = bankerOf(room);
+  room.pending = null; room.turnId = null;
+  const bBest = best(b.hand), bNat = isNatural(b.hand), bBust = b.hand.length > 0 && bBest === null;
+  const contested = room.players.some((p) => p.status === 'stood');
+  for (const p of room.players) {
+    if (p.status !== 'stood') continue;
+    const win = !bNat && (bBust || best(p.hand) > bBest); // ties go to the banker
+    if (win) { room.bank -= p.bet; p.chips += 2 * p.bet; p.paid = p.bet; p.status = 'won'; }
+    else { room.bank += p.bet; p.status = 'lost'; }
+  }
+  if (contested) {
+    log(room, bNat ? `${b.name} (banker) has a natural and takes every open bet!`
+      : bBust ? `${b.name} (banker) goes over 21 — every open bet wins!`
+      : `${b.name} (banker) shows ${bBest}.`);
+  }
+  room.results = {
+    round: room.round,
+    banker: { id: b.id, name: b.name, cards: b.hand.slice(), best: bBest, natural: bNat, bust: bBust, played: contested, delta: room.bank - room.bankStart },
+    lines: seatsAfter(room, b.id).map((p) => ({
+      id: p.id, name: p.name, cards: p.hand.slice(), best: p.hand.length ? best(p.hand) : null,
+      status: p.status, note: p.note, bet: p.bet, paid: p.paid, delta: p.chips - p.roundStart,
+    })),
+    bankEmpty: room.bank <= 0,
+  };
+  room.phase = 'results';
+  if (room.bank <= 0) log(room, 'The bank is empty!');
+}
+
+function passBanker(room, why) {
+  const old = bankerOf(room);
+  if (old) old.chips += room.bank;
+  room.bank = 0;
+  if (room.players.length < 2) return toLobby(room);
+  const order = old ? seatsAfter(room, old.id) : room.players;
+  const next = order.find((p) => p.chips > 0) || order[0];
+  room.bankerId = next.id;
+  room.phase = 'bank';
+  clearHands(room);
+  log(room, `${why} The bank passes to ${next.name}.`);
+}
+function nextRound(room, actor) {
+  if (room.phase !== 'results') fail('The round is not over yet.');
+  if (actor.id !== room.bankerId && actor.id !== room.hostId) fail('The banker deals the next round.');
+  if (room.bank <= 0) passBanker(room, `${bankerOf(room).name}'s bank is empty.`);
+  else startRound(room);
+}
+function closeBank(room, actor) {
+  if (room.phase !== 'results' && room.phase !== 'bank') fail('You can pass the bank between rounds.');
+  if (actor.id !== room.bankerId) fail('Only the banker can do that.');
+  passBanker(room, room.phase === 'bank' ? `${actor.name} doesn't want to bank.` : `${actor.name} closes the bank.`);
+}
+function rebuy(room, p) {
+  if (p.chips > 0) fail('You still have chips.');
+  if (OPEN.has(p.status)) fail('Wait until your hand is over.');
+  if (p.id === room.bankerId && room.bank > 0) fail('You still have chips in the bank.');
+  p.chips = room.settings.startChips;
+  p.rebuys++;
+  log(room, `${p.name} takes a fresh stack of ${p.chips} chips.`);
+}
+function skip(room, actor) {
+  let target = null;
+  if (room.phase === 'bank') target = bankerOf(room);
+  else if (room.phase === 'play' || room.phase === 'banker') target = getPlayer(room, room.turnId);
+  if (!target) fail('There is nobody to skip.');
+  if (target.id === actor.id) fail('Use the buttons to play your turn.');
+  const offline = target.conns === 0 && Date.now() - target.offlineSince > OFFLINE_SKIP_MS;
+  if (actor.id !== room.hostId && !offline) fail(`${target.name} is still connected. Only the host can skip them.`);
+  if (room.phase === 'bank') return passBanker(room, `${target.name} was skipped.`);
+  if (room.pending) { room.deck.push(room.pending.card); room.pending = null; } // undo the undecided draw
+  log(room, `${target.name} was skipped.`);
+  if (room.phase === 'banker') return finishRound(room);
+  if (target.bet > 0) target.status = 'stood'; else { target.status = 'out'; target.note = 'skipped'; }
+  advanceTurn(room);
+}
+function removePlayer(room, actor, targetId) {
+  const t = getPlayer(room, targetId);
+  if (!t) fail('That player has already left.');
+  if (actor.id !== room.hostId && actor.id !== t.id) fail('Only the host can remove other players.');
+  if (room.phase === 'play' || room.phase === 'banker') fail('Please wait until this round is over.');
+  if (t.id === room.bankerId) passBanker(room, `${t.name} is leaving.`);
+  room.players = room.players.filter((p) => p.id !== t.id);
+  if (room.bankerId === t.id) room.bankerId = null;
+  log(room, `${t.name} left the table.`);
+  for (const c of room.clients) {
+    if (c.pid === t.id) { try { c.res.end('event: gone\ndata: {}\n\n'); } catch {} room.clients.delete(c); }
+  }
+  if (!room.players.length) { rooms.delete(room.code); return; }
+  if (room.hostId === t.id) {
+    room.hostId = (room.players.find((p) => p.conns > 0) || room.players[0]).id;
+    log(room, `${getPlayer(room, room.hostId).name} is now the host.`);
+  }
+  if (room.phase !== 'lobby' && room.players.length < 2) toLobby(room);
+  else if (room.phase === 'bank' && !bankerOf(room)) passBanker(room, '');
+}
+function changeSettings(room, actor, body) {
+  if (actor.id !== room.hostId) fail('Only the host can change settings.');
+  if (room.phase !== 'lobby') fail('Settings can only change before the game starts.');
+  const n = toInt(body.startChips);
+  if (!(n >= 10 && n <= 100000)) fail('Starting chips must be between 10 and 100,000.');
+  room.settings.startChips = n;
+  for (const p of room.players) p.chips = n;
+}
+
+function act(room, p, body) {
+  switch (body.type) {
+    case 'start': return startGame(room, p);
+    case 'settings': return changeSettings(room, p, body);
+    case 'bank': return openBank(room, p, body.amount);
+    case 'card': return room.phase === 'banker' ? bankerCard(room, p) : playerCard(room, p, body.bet);
+    case 'stand': return room.phase === 'banker' ? bankerStand(room, p) : playerStand(room, p, body.bet);
+    case 'pass': return playerPass(room, p);
+    case 'elvaroon': return elvaroon(room, p, !!body.reject);
+    case 'next': return nextRound(room, p);
+    case 'closeBank': return closeBank(room, p);
+    case 'rebuy': return rebuy(room, p);
+    case 'skip': return skip(room, p);
+    case 'remove': return removePlayer(room, p, body.target);
+    default: fail('Unknown action.');
+  }
+}
+
+// ------------------------------------------------------------------ what each player may see
+const SETTLED = new Set(['bust', 'won21', 'natural']);
+function view(room, pid) {
+  const me = getPlayer(room, pid);
+  const reveal = room.phase === 'results';
+  const now = Date.now();
+  const v = {
+    code: room.code, you: pid, hostId: room.hostId, phase: room.phase, bankerId: room.bankerId,
+    bank: room.bank, turnId: room.turnId, round: room.round, deck: room.deck.length,
+    openBets: openBets(room, null), settings: room.settings, results: room.results,
+    log: room.log.slice(-14),
+    players: room.players.map((p) => ({
+      id: p.id, name: p.name, chips: p.chips, online: p.conns > 0,
+      offlineFor: p.conns > 0 ? 0 : now - p.offlineSince,
+      status: p.status, note: p.note, bet: p.bet, paid: p.paid, rebuys: p.rebuys,
+      cardCount: p.hand.length,
+      // Cards are secret: you see your own; others' only once their hand is settled or the round ends.
+      cards: p.id === pid || reveal || SETTLED.has(p.status) ? p.hand : null,
+    })),
+  };
+  if (me) {
+    v.me = {
+      cards: me.hand,
+      pending: room.pending && room.pending.id === pid ? room.pending.card : null,
+      cap: room.phase === 'play' && room.turnId === pid ? betCap(room, me) : null,
+    };
+  }
+  return v;
+}
+
+// ------------------------------------------------------------------ HTTP + live updates (Server-Sent Events)
+function send(client, data) {
+  try { client.res.write(`data: ${JSON.stringify(data)}\n\n`); } catch {}
+}
+function broadcast(room) {
+  for (const c of room.clients) {
+    if (getPlayer(room, c.pid)) send(c, view(room, c.pid));
+  }
+}
+function openStream(req, res, url) {
+  const room = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
+  const token = url.searchParams.get('token');
+  const p = room && token && room.players.find((x) => x.token === token);
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+  });
+  if (!p) { res.end('event: gone\ndata: {}\n\n'); return; }
+  res.write('retry: 2000\n\n');
+  const client = { res, pid: p.id };
+  room.clients.add(client);
+  p.conns++;
+  room.lastActive = Date.now();
+  broadcast(room);
+  req.on('close', () => {
+    room.clients.delete(client);
+    const pl = getPlayer(room, p.id);
+    if (pl) {
+      pl.conns = Math.max(0, pl.conns - 1);
+      if (pl.conns === 0) pl.offlineSince = Date.now();
+      broadcast(room);
+    }
+  });
+}
+function json(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let d = '';
+    req.on('data', (chunk) => {
+      d += chunk;
+      if (d.length > 10000) { reject(new Error('too big')); req.destroy(); }
+    });
+    req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+async function handleApi(req, res, name) {
+  let body;
+  try { body = await readBody(req); } catch { return json(res, 400, { error: 'Bad request.' }); }
+  if (!body || typeof body !== 'object') return json(res, 400, { error: 'Bad request.' });
+  try {
+    if (name === 'create') {
+      if (!String(body.name || '').trim()) fail('Please enter your name.');
+      const room = createRoom();
+      const p = addPlayer(room, body.name);
+      return json(res, 200, { room: room.code, token: p.token });
+    }
+    const room = rooms.get(String(body.room || '').toUpperCase().trim());
+    if (!room) fail('No table with that code. Check the code, or ask for a new link.');
+    room.lastActive = Date.now();
+    if (name === 'join') {
+      const p = addPlayer(room, body.name);
+      broadcast(room);
+      return json(res, 200, { room: room.code, token: p.token });
+    }
+    if (name === 'act') {
+      const p = room.players.find((x) => x.token === body.token);
+      if (!p) fail('You are no longer at this table.');
+      act(room, p, body);
+      if (rooms.has(room.code)) broadcast(room);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: 'Not found.' });
+  } catch (e) {
+    if (e instanceof GameError) return json(res, 400, { error: e.message });
+    throw e;
+  }
+}
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
+};
+function serveStatic(req, res, pathname) {
+  let rel;
+  try { rel = pathname === '/' ? '/index.html' : decodeURIComponent(pathname); } catch { rel = '/index.html'; }
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(404); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  Promise.resolve().then(() => {
+    if (req.method === 'GET' && url.pathname === '/events') return openStream(req, res, url);
+    if (req.method === 'GET' && url.pathname === '/ping') return json(res, 200, { ok: true });
+    if (req.method === 'POST' && url.pathname.startsWith('/api/')) return handleApi(req, res, url.pathname.slice(5));
+    if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, url.pathname);
+    res.writeHead(405); res.end();
+  }).catch((e) => {
+    console.error(e);
+    if (!res.headersSent) json(res, 500, { error: 'Something went wrong on the server.' });
+  });
+});
+
+// Keep live connections open through proxies, and tidy up abandoned tables.
+setInterval(() => {
+  for (const room of rooms.values()) for (const c of room.clients) { try { c.res.write(': ping\n\n'); } catch {} }
+}, 20000).unref();
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    if (room.clients.size === 0 && now - room.lastActive > ROOM_IDLE_MS) rooms.delete(code);
+  }
+}, 5 * 60 * 1000).unref();
+
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Kvitlech is running on http://localhost:${PORT}`));
+}
+module.exports = { server, rooms, totals, best, isNatural };
