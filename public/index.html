@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kvitlech — play with friends</title>
+<meta name="description" content="Play Kvitlech, the traditional Hanukkah card game, with friends on any device. Play chips only.">
+<meta name="theme-color" content="#121a2b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='7' fill='%23f6eedb' stroke='%23b8862a' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='30' font-family='Georgia' font-weight='bold' text-anchor='middle' fill='%232a1d12'%3E21%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#1f3150; --bg2:#121a2b; --bg3:#0b1120;
+    --ink:#efe7d6; --muted:#a9b2c4; --line:rgba(255,255,255,.12); --glass:rgba(255,255,255,.055);
+    --gold:#d9ab42; --gold-d:#b8862a; --paper:#f6eedb; --paper-ink:#2a1d12;
+    --win:#4fb37f; --lose:#e06b5f; --serif:'Frank Ruhl Libre',Georgia,'Times New Roman',serif;
+    --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  html{background:var(--bg3)}
+  body{min-height:100vh;color:var(--ink);font:16px/1.45 var(--sans);
+    background:radial-gradient(120% 900px at 50% 0%,var(--bg1) 0%,var(--bg2) 55%,var(--bg3) 100%) no-repeat,var(--bg3);
+    -webkit-tap-highlight-color:transparent}
+  .wrap{max-width:780px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+  h1,h2,h3{font-family:var(--serif);margin:0}
+  h3{font-size:19px;font-weight:700;margin-bottom:10px}
+  .panel{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+  .center{text-align:center}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>.grow{flex:1 1 140px}
+  label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+  input,select{width:100%;font:600 17px var(--sans);color:var(--ink);background:rgba(0,0,0,.28);border:1px solid var(--line);
+    border-radius:12px;padding:13px 14px;outline:none}
+  input:focus,select:focus{border-color:var(--gold)}
+  .btn{appearance:none;border:0;border-radius:13px;padding:13px 18px;min-height:50px;font:700 16px var(--sans);cursor:pointer;
+    background:linear-gradient(180deg,#e6bb55,var(--gold-d));color:#1d1406;box-shadow:0 2px 0 #7a5a17,0 6px 16px rgba(0,0,0,.25);
+    transition:transform .06s,filter .15s}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn.alt{background:rgba(255,255,255,.09);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+  .btn.sm{min-height:38px;padding:8px 12px;font-size:14px;border-radius:10px}
+  .btn.full{width:100%}
+  .link{background:none;border:0;color:var(--muted);text-decoration:underline;font:500 14px var(--sans);cursor:pointer;padding:8px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .brand{font-family:var(--serif);font-weight:900;font-size:24px;color:var(--gold);letter-spacing:.3px}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--glass);border-radius:999px;
+    padding:6px 12px;font:600 14px var(--sans);color:var(--ink);cursor:pointer}
+  .pill.warn{border-color:#a86;color:#f3c9a5}
+
+  /* hero */
+  .hero{text-align:center;padding:26px 0 16px}
+  .hero h1{font-size:52px;font-weight:900;color:var(--gold);line-height:1}
+  .hero .heb-title{font-family:var(--serif);font-size:22px;color:#d9c79f;margin:4px 0 10px;direction:rtl}
+  .hero p{color:var(--muted);max-width:420px;margin:0 auto}
+  .fan{display:flex;justify-content:center;margin-bottom:18px;height:128px}
+  .fan .card{margin:0 -10px;transform-origin:50% 120%}
+  .fan .card:nth-child(1){transform:rotate(-14deg)} .fan .card:nth-child(3){transform:rotate(14deg)}
+  .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
+  .or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+
+  /* cards */
+  .card{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;
+    width:66px;height:96px;border-radius:9px;background:var(--paper);color:var(--paper-ink);
+    font:900 36px var(--serif);box-shadow:0 3px 0 #cdbf9f,0 8px 16px rgba(0,0,0,.35);user-select:none}
+  .card b{position:relative;z-index:1}
+  .card .heb{position:absolute;top:5px;right:7px;font:700 13px var(--serif);direction:rtl;z-index:1}
+  .card .heb.b{top:auto;bottom:5px;left:7px;right:auto;transform:rotate(180deg)}
+  .card .sub{position:absolute;bottom:16px;left:0;right:0;text-align:center;font:600 9px var(--sans);color:#8b7350;letter-spacing:.3px}
+  .card.framed{background:#f9ecca}
+  .card.framed::before{content:'';position:absolute;inset:6px;border:2px solid var(--gold-d);border-radius:5px;
+    box-shadow:inset 0 0 0 2px #f9ecca,inset 0 0 0 3.5px var(--gold-d)}
+  .card.back{background:#7a2131;border:3px solid var(--paper);
+    background-image:repeating-linear-gradient(45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px),repeating-linear-gradient(-45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px)}
+  .card.big{width:86px;height:126px;font-size:50px;border-radius:11px}
+  .card.big .heb{font-size:16px}
+  .card.big .sub{font-size:10px;bottom:22px}
+  .card.mini{width:26px;height:38px;font-size:15px;border-radius:5px;box-shadow:0 1px 0 #cdbf9f,0 2px 5px rgba(0,0,0,.3)}
+  .card.mini .heb,.card.mini .sub{display:none}
+  .card.mini.framed::before{inset:2px;border-width:1px;border-radius:3px;box-shadow:none}
+  .card.mini.back{border-width:2px}
+  .card.new{animation:deal .45s cubic-bezier(.2,.8,.3,1.2)}
+  @keyframes deal{from{transform:translateY(-40px) rotate(-8deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+  .hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;min-height:126px;align-items:center}
+  .minis{display:flex;gap:4px;flex-wrap:wrap;min-height:38px;margin:6px 0 4px}
+
+  /* table */
+  .bankbox{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bank-num{font:900 38px var(--serif);color:var(--gold);line-height:1}
+  .chip-ico{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-right:.25em;
+    background:radial-gradient(circle at 50% 50%,#f3d27a 0 35%,#b8862a 36% 48%,#f3d27a 49% 62%,#9b6f1f 63%)}
+  .seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:12px}
+  .seat{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 11px;transition:box-shadow .2s,border-color .2s}
+  .seat.turn{border-color:var(--gold);box-shadow:0 0 0 2px rgba(217,171,66,.35),0 0 24px rgba(217,171,66,.18)}
+  .seat.me{background:rgba(217,171,66,.07)}
+  .seat-top{display:flex;align-items:center;gap:6px;min-width:0}
+  .seat .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .seat .nm i{font-weight:500;color:var(--muted);font-style:normal}
+  .dot{width:8px;height:8px;border-radius:50%;background:#6b7385;flex:none}
+  .dot.on{background:var(--win)}
+  .tag{font:700 10px var(--sans);text-transform:uppercase;letter-spacing:.5px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:var(--muted);flex:none}
+  .tag.gold{background:rgba(217,171,66,.2);color:var(--gold)}
+  .seat .chips{font:600 14px var(--sans);color:#e8d9b5;margin-top:2px}
+  .st{font-size:13px;color:var(--muted)}
+  .st.good{color:var(--win)} .st.bad{color:var(--lose)} .st.hot{color:var(--gold)}
+  .total{margin-top:10px;font:700 18px var(--sans);text-align:center}
+  .total span{color:var(--muted);font-weight:500;font-size:14px}
+
+  .turn-banner{font:900 26px var(--serif);color:var(--gold);margin-bottom:4px}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 8px}
+  .stepper .val{font:900 40px var(--serif);min-width:90px;text-align:center;color:var(--gold)}
+  .stepper .btn{width:54px;min-height:54px;font-size:26px;padding:0}
+  .quick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+  .actions .row .btn{flex:1 1 150px}
+  .results .line{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .results .line:first-of-type{border-top:0}
+  .results .who{flex:1;min-width:0}
+  .results .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .results .delta{font:800 17px var(--sans);min-width:56px;text-align:right}
+  .pos{color:var(--win)} .neg{color:var(--lose)} .zero{color:var(--muted)}
+  .logbox{font-size:14px;color:var(--muted);max-height:210px;overflow:auto}
+  .logbox div{padding:4px 0;border-top:1px dashed rgba(255,255,255,.07)}
+  .logbox div:first-child{color:var(--ink);border-top:0}
+  .bigcode{font:900 46px var(--serif);letter-spacing:8px;color:var(--gold);margin:4px 0 12px}
+  .plist{list-style:none;padding:0;margin:0}
+  .plist li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+  .plist li:first-child{border-top:0}
+  .plist .nm{flex:1;font-weight:600}
+  .note{background:rgba(217,171,66,.12);border:1px solid rgba(217,171,66,.35);border-radius:12px;padding:10px 12px;color:#f0dcae;font-size:14px;margin-top:10px}
+
+  /* modal + toast */
+  .modal{position:fixed;inset:0;background:rgba(5,8,15,.72);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px}
+  .sheet{background:#18223a;border:1px solid var(--line);border-radius:20px;max-width:620px;width:100%;max-height:86vh;overflow:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+  .sheet h2{color:var(--gold);font-size:28px;margin-bottom:8px}
+  .sheet li{margin:7px 0}
+  @media(min-width:700px){.modal{align-items:center}}
+  #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(30px);opacity:0;
+    background:#2b1a1a;border:1px solid #8a3d36;color:#ffdcd6;padding:12px 16px;border-radius:12px;font-weight:600;font-size:15px;
+    transition:.25s;z-index:30;max-width:92vw;text-align:center;pointer-events:none}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.ok{background:#16291f;border-color:#3d7a57;color:#d6ffe6}
+  @media(max-width:420px){.card.big{width:74px;height:108px;font-size:42px}.hero h1{font-size:44px}.seats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+// ---------------------------------------------------------------- helpers
+const app = document.getElementById('app');
+const mem = {};
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch { mem[k]=v; } },
+  del(k){ try { localStorage.removeItem(k); } catch { delete mem[k]; } },
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const HEB = ['', 'א','ב','ג','ד','ה','ו','ז','ח','ט','י','יא','יב'];
+function totals(cards){ let s=new Set([0]); for(const c of cards){ const o=c===12?[12,10,9]:[c]; const n=new Set(); for(const t of s) for(const x of o) n.add(t+x); s=n; } return [...s].sort((a,b)=>a-b); }
+function best(cards){ const ok=totals(cards).filter(t=>t<=21); return ok.length?Math.max(...ok):null; }
+
+let toastTimer;
+function toast(msg, ok){ const t=document.getElementById('toast'); t.textContent=msg; t.className='show'+(ok?' ok':''); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.className=ok?'ok':'',3200); }
+
+// ---------------------------------------------------------------- state
+const params = new URLSearchParams(location.search);
+let code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let token = code ? store.get('kv_tok_' + code) : null;
+let S = null, recvAt = 0, es = null, busy = false, screen = '', modal = null, leaveArmed = false;
+const regions = {};
+const draft = { bet: null, betKey: '', bank: null };
+let lastCardCount = 0, newCard = false;
+
+async function api(path, body){
+  const r = await fetch('/api/' + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  let data = {}; try { data = await r.json(); } catch {}
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+async function act(type, extra){
+  if (busy) return;
+  busy = true;
+  try { await api('act', { room: code, token, type, ...extra }); }
+  catch (e) { toast(e.message); }
+  finally { busy = false; }
+}
+
+function connect(){
+  if (es) es.close();
+  es = new EventSource(`/events?room=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`);
+  es.onmessage = e => {
+    S = JSON.parse(e.data); recvAt = Date.now();
+    const n = S.me ? S.me.cards.length : 0;
+    newCard = n > lastCardCount && n > 0; lastCardCount = n;
+    render();
+  };
+  es.addEventListener('gone', () => { es.close(); es = null; forget('You are no longer at this table.'); });
+  es.onerror = () => render();
+  es.onopen = () => render();
+}
+function forget(msg){
+  store.del('kv_tok_' + code); token = null; S = null;
+  if (es) { es.close(); es = null; }
+  if (msg) toast(msg);
+  render();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && token && (!es || es.readyState === 2)) connect();
+});
+// A small heartbeat keeps a free server awake while the page is open.
+setInterval(() => { if (token) fetch('/ping').catch(()=>{}); }, 4 * 60 * 1000);
+// Refresh "offline for…" buttons now and then.
+setInterval(() => { if (S) render(); }, 4000);
+
+// ---------------------------------------------------------------- pieces
+function cardHtml(v, size, isNew){
+  const cls = 'card' + (size ? ' ' + size : '') + (isNew ? ' new' : '');
+  if (v == null) return `<span class="${cls} back"></span>`;
+  const fr = (v === 2 || v === 11) ? ' framed' : '';
+  return `<span class="${cls}${fr}"><span class="heb">${HEB[v]}</span><b>${v}</b>${v===12?'<span class="sub">12 · 10 · 9</span>':''}<span class="heb b">${HEB[v]}</span></span>`;
+}
+function totalText(cards){
+  if (!cards.length) return '';
+  const all = totals(cards), ok = all.filter(t => t <= 21);
+  if (!ok.length) return `Over 21`;
+  const b = Math.max(...ok);
+  const others = ok.filter(t => t !== b).reverse();
+  return `Total ${b}` + (others.length ? ` <span>(or ${others.join(', ')})</span>` : '');
+}
+const P = id => S.players.find(p => p.id === id);
+const me = () => P(S.you);
+const isHost = () => S.hostId === S.you;
+const isBanker = () => S.bankerId === S.you;
+function offlineMs(p){ return p.online ? 0 : p.offlineFor + (Date.now() - recvAt); }
+function seatOrder(){
+  const i = S.players.findIndex(p => p.id === S.bankerId);
+  if (i < 0) return S.players;
+  return [...S.players.slice(i), ...S.players.slice(0, i)];
+}
+function statusOf(p){
+  const ph = S.phase;
+  if (p.id === S.bankerId && ph !== 'lobby') {
+    if (ph === 'bank') return ['Opening the bank…','hot'];
+    if (ph === 'banker') return ['Playing the bank…','hot'];
+    return ['Banker',''];
+  }
+  switch (p.status) {
+    case 'waiting': return ['Waiting for turn',''];
+    case 'playing': return [p.bet ? `Playing · bet ${p.bet}` : 'Thinking…','hot'];
+    case 'stood': return [`Stands · bet ${p.bet}`,''];
+    case 'bust': return [`Over 21 · −${p.bet}`,'bad'];
+    case 'won21': return [`21! · +${p.paid}`,'good'];
+    case 'natural': return [`Natural! · +${p.paid}`,'good'];
+    case 'won': return [`Won · +${p.paid}`,'good'];
+    case 'lost': return [`Lost · −${p.bet}`,'bad'];
+    default: return [p.note ? cap1(p.note) : (ph === 'lobby' || ph === 'bank' ? '' : 'Not in this round'), ''];
+  }
+}
+function skipBtn(target){
+  if (!target || target.id === S.you) return '';
+  const off = offlineMs(target) > 20000;
+  if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.</p>`;
+  return `<button class="btn alt sm" data-act="skip">Skip ${esc(target.name)}${off ? ' (offline)' : ''}</button>`;
+}
+function rebuyBtn(){
+  const m = me();
+  if (!m || m.chips > 0) return '';
+  if (['playing','stood'].includes(m.status)) return '';
+  if (isBanker() && S.bank > 0) return '';
+  return `<div class="note">You're out of chips. <button class="btn sm" data-act="rebuy" style="margin-left:6px">Take a fresh ${S.settings.startChips}</button></div>`;
+}
+
+// ---------------------------------------------------------------- screens
+function homeHtml(){
+  const name = esc(store.get('kv_name') || '');
+  return `<div class="wrap">
+    <div class="hero">
+      <div class="fan">${cardHtml(11,'big')}${cardHtml(12,'big')}${cardHtml(2,'big')}</div>
+      <h1>Kvitlech</h1>
+      <div class="heb-title">קוויטלעך</div>
+      <p>The old Hanukkah card game. Get closer to 21 than the banker — together, each on your own phone or computer. Play chips only.</p>
+    </div>
+    <div class="panel">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Dina" value="${name}">
+      ${code ? `
+        <p style="margin:14px 0 10px">You're joining table <b style="color:var(--gold);letter-spacing:2px">${esc(code)}</b></p>
+        <button class="btn full" data-act="join">Join the table</button>
+        <div class="center"><button class="link" data-act="newtable">Start a different table instead</button></div>
+      ` : `
+        <div style="height:12px"></div>
+        <button class="btn full" data-act="create">Create a new table</button>
+        <div class="or">or join friends</div>
+        <div class="row">
+          <input id="code" class="grow" maxlength="5" placeholder="Table code" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px">
+          <button class="btn alt" data-act="join">Join</button>
+        </div>
+      `}
+    </div>
+    <div class="center"><button class="link" data-act="rules">How to play</button></div>
+  </div>`;
+}
+
+function topbarHtml(){
+  const connected = es && es.readyState === 1;
+  return `<div class="topbar">
+    <div class="brand">Kvitlech</div>
+    <div class="row" style="gap:6px">
+      ${connected ? '' : '<span class="pill warn">Reconnecting…</span>'}
+      <button class="pill" data-act="share" title="Invite friends">Table ${esc(S.code)} ⤴</button>
+      <button class="pill" data-act="rules" aria-label="How to play">?</button>
+    </div>
+  </div>`;
+}
+
+function lobbyRegions(){
+  const host = isHost();
+  const players = S.players.map(p => `<li>
+      <span class="dot ${p.online?'on':''}"></span>
+      <span class="nm">${esc(p.name)}${p.id===S.you?' <span class="muted">(you)</span>':''}</span>
+      ${p.id===S.hostId?'<span class="tag gold">host</span>':''}
+      ${host && p.id!==S.you ? `<button class="btn alt sm" data-act="kick" data-id="${p.id}">Remove</button>` : ''}
+    </li>`).join('');
+  const opts = [20,50,100,200,500,1000].map(n => `<option value="${n}" ${n===S.settings.startChips?'selected':''}>${n} chips</option>`).join('');
+  return {
+    a: `<div class="panel center">
+          <div class="muted small">Table code</div>
+          <div class="bigcode">${esc(S.code)}</div>
+          <button class="btn" data-act="share">Invite friends</button>
+          <p class="muted small" style="margin:12px 0 0">Send them the link, or they can open <b>${esc(location.host)}</b> and type the code.</p>
+        </div>`,
+    b: `<div class="panel"><h3>Players (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
+    c: `<div class="panel">
+          ${host ? `
+            <label for="startChips">Everyone starts with</label>
+            <select id="startChips" data-change="settings">${opts}</select>
+            <div style="height:12px"></div>
+            <button class="btn full" data-act="start" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Waiting for at least one more player…':'Start the game'}</button>
+            <p class="muted small center" style="margin:10px 0 0">A random player becomes the first banker.</p>
+          ` : `<p class="center" style="margin:4px 0">Everyone starts with <b>${S.settings.startChips}</b> chips.<br><span class="muted">Waiting for ${esc(P(S.hostId)?.name || 'the host')} to start the game…</span></p>`}
+        </div>`,
+    d: '',
+    e: leaveHtml(),
+  };
+}
+
+function leaveHtml(){
+  const can = S.phase === 'lobby' || S.phase === 'bank' || S.phase === 'results';
+  if (!can) return '';
+  return `<div class="center"><button class="link" data-act="leave">${leaveArmed ? 'Tap again to leave the table' : 'Leave the table'}</button></div>`;
+}
+
+function tableRegions(){
+  const m = me() || {};
+  const banker = P(S.bankerId);
+  const seats = seatOrder().map(p => {
+    const turn = p.id === S.turnId && (S.phase === 'play' || S.phase === 'banker');
+    const [txt, cls] = statusOf(p);
+    const minis = p.cards ? p.cards.map(c => cardHtml(c,'mini')).join('') : Array.from({length:p.cardCount}, () => cardHtml(null,'mini')).join('');
+    return `<div class="seat ${turn?'turn':''} ${p.id===S.you?'me':''}">
+      <div class="seat-top"><span class="dot ${p.online?'on':''}" title="${p.online?'online':'offline'}"></span>
+        <span class="nm">${esc(p.name)}${p.id===S.you?' <i>(you)</i>':''}</span>
+        ${p.id===S.bankerId?'<span class="tag gold">banker</span>':''}
+      </div>
+      <div class="chips"><span class="chip-ico"></span>${p.chips}${p.rebuys?` <span class="muted small">· ${p.rebuys} refill${p.rebuys>1?'s':''}</span>`:''}</div>
+      <div class="minis">${minis}</div>
+      <div class="st ${cls}">${txt || '&nbsp;'}</div>
+    </div>`;
+  }).join('');
+
+  const bankA = `<div class="panel bankbox">
+      <div><div class="muted small">Bank</div><div class="bank-num"><span class="chip-ico"></span>${S.bank}</div></div>
+      <div style="text-align:right">
+        <div><span class="muted">Banker:</span> <b>${esc(banker ? banker.name : '—')}</b>${isBanker()?' <span class="muted">(you)</span>':''}</div>
+        <div class="muted small">${S.round ? `Round ${S.round}` : ''}${S.phase==='play'||S.phase==='banker' ? ` · open bets ${S.openBets} · ${S.deck} cards left` : ''}</div>
+      </div>
+    </div>`;
+
+  // my hand
+  let mine = '';
+  const cards = S.me ? S.me.cards : [];
+  if (S.phase !== 'bank') {
+    if (cards.length) {
+      mine = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Your cards</h3><span class="muted small">only you can see these</span></div>
+        <div class="hand">${cards.map((c,i) => cardHtml(c,'big', newCard && i===cards.length-1)).join('')}</div>
+        <div class="total">${totalText(cards)}</div></div>`;
+    } else if (S.phase !== 'results') {
+      mine = `<div class="panel center muted">${m.note === 'joins next round' ? 'You joined mid-round — you\'ll be dealt in next round.' : 'You\'re not in this round.'}</div>`;
+    }
+  }
+
+  return { a: bankA, b: `<div class="seats">${seats}</div>`, c: mine, d: resultsHtml() + actionsHtml(), e: logHtml() + leaveHtml() };
+}
+
+function resultsHtml(){
+  const R = S.results;
+  if (S.phase !== 'results' || !R) return '';
+  const b = R.banker;
+  const bTxt = !b.played ? 'No open bets to play against' : b.natural ? 'Natural — beats everyone!' : b.bust ? 'Over 21 — open bets win!' : `Stands on ${b.best}`;
+  const d = n => `<span class="delta ${n>0?'pos':n<0?'neg':'zero'}">${n>0?'+':''}${n}</span>`;
+  const outcome = l => ({
+    natural: 'Natural — paid at once', won21: 'Exactly 21 — paid at once', won: `Beat the banker with ${l.best}`,
+    lost: `${l.best} — banker wins`, bust: 'Over 21',
+  })[l.status] || (l.note ? cap1(l.note) : 'Sat out');
+  const lines = R.lines.map(l => `<div class="line">
+      <div class="who"><b>${esc(l.name)}${l.id===S.you?' <span class="muted">(you)</span>':''}</b><span class="muted small">${outcome(l)}</span></div>
+      <div class="minis" style="margin:0">${l.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(l.delta)}
+    </div>`).join('');
+  return `<div class="panel results">
+      <h3>Round ${R.round} results</h3>
+      <div class="line"><div class="who"><b>${esc(b.name)} <span class="tag gold">banker</span></b><span class="muted small">${bTxt}</span></div>
+        <div class="minis" style="margin:0">${b.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(b.delta)}</div>
+      ${lines}
+      ${R.bankEmpty ? '<div class="note">The bank is empty — the banker role passes to the next player on the right.</div>' : ''}
+    </div>`;
+}
+
+function elvaroonHtml(card){
+  const cards = S.me.cards;
+  const keepTxt = totalText([...cards, card]).replace(/<[^>]+>/g,'');
+  return `<div class="panel actions center">
+      <div class="turn-banner">Elvaroon!</div>
+      <p style="margin:0 0 12px">You're at 11 and drew another 11. You may reject it and take the next card instead.</p>
+      <div class="hand" style="min-height:0;margin-bottom:12px">${cardHtml(card,'big',true)}</div>
+      <div class="row">
+        <button class="btn alt" data-act="elv-keep">Keep it (${keepTxt})</button>
+        <button class="btn" data-act="elv-reject">Reject — take the next card</button>
+      </div>
+    </div>`;
+}
+
+function actionsHtml(){
+  const m = me();
+  if (!m) return '';
+  const banker = P(S.bankerId);
+  const turnP = P(S.turnId);
+  const wrap = inner => `<div class="panel actions">${inner}</div>`;
+
+  if (S.phase === 'bank') {
+    if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
+    if (m.chips < 1) return wrap(`<div class="turn-banner center">You're the banker</div><p class="center">You have no chips to put in the bank.</p><div class="row"><button class="btn" data-act="rebuy">Take a fresh ${S.settings.startChips} chips</button><button class="btn alt" data-act="closeBank">Pass the bank on</button></div>`);
+    if (draft.bank == null || draft.bank > m.chips) draft.bank = Math.min(m.chips, S.settings.startChips);
+    draft.bank = Math.max(1, draft.bank);
+    return wrap(`<div class="center">
+        <div class="turn-banner">You're the banker!</div>
+        <p class="muted" style="margin:0">How many of your ${m.chips} chips go into the bank? Players can't bet more than the bank holds in total.</p>
+        <div class="stepper"><button class="btn alt" data-act="bank-" aria-label="less">−</button><div class="val">${draft.bank}</div><button class="btn alt" data-act="bank+" aria-label="more">+</button></div>
+        <div class="quick">
+          <button class="btn alt sm" data-act="bankset" data-v="${Math.max(1,Math.round(m.chips/4))}">¼</button>
+          <button class="btn alt sm" data-act="bankset" data-v="${Math.max(1,Math.round(m.chips/2))}">½</button>
+          <button class="btn alt sm" data-act="bankset" data-v="${m.chips}">All ${m.chips}</button>
+        </div>
+      </div>
+      <div class="row"><button class="btn" data-act="openBank">Open the bank & deal</button><button class="btn alt" data-act="closeBank">I don't want to bank</button></div>`);
+  }
+
+  if (S.phase === 'play') {
+    if (S.turnId === S.you) {
+      if (S.me.pending != null) return elvaroonHtml(S.me.pending);
+      const capv = S.me.cap, cur = m.bet, min = Math.max(cur, 1);
+      const key = S.round + ':' + S.me.cards.length + ':' + cur;
+      if (draft.betKey !== key) { draft.betKey = key; draft.bet = cur || Math.min(capv, Math.max(1, Math.round(S.settings.startChips / 20))); }
+      draft.bet = Math.min(capv, Math.max(min, draft.bet));
+      const raising = cur > 0 && draft.bet > cur;
+      return wrap(`<div class="center">
+          <div class="turn-banner">Your turn</div>
+          <p class="muted" style="margin:0">${cur ? `Your bet is <b style="color:var(--ink)">${cur}</b>. Keep it or raise it for the next card — or stand.` : 'Place your bet, then take a card or stand. You can raise before each new card.'}</p>
+          <div class="stepper"><button class="btn alt" data-act="bet-" aria-label="less" ${draft.bet<=min?'disabled':''}>−</button><div class="val">${draft.bet}</div><button class="btn alt" data-act="bet+" aria-label="more" ${draft.bet>=capv?'disabled':''}>+</button></div>
+          <div class="quick">
+            <button class="btn alt sm" data-act="betset" data-v="${min}">${cur ? 'Keep' : 'Min'}</button>
+            <button class="btn alt sm" data-act="betadd" data-v="5">+5</button>
+            <button class="btn alt sm" data-act="betadd" data-v="10">+10</button>
+            <button class="btn alt sm" data-act="betset" data-v="${capv}">Max ${capv}</button>
+          </div>
+          <p class="muted small" style="margin:0 0 12px">Most you can bet now: ${capv} (your chips and what's left in the bank).</p>
+        </div>
+        <div class="row">
+          <button class="btn" data-act="card">${raising ? `Raise to ${draft.bet} & take a card` : cur ? 'Take a card' : `Bet ${draft.bet} & take a card`}</button>
+          <button class="btn alt" data-act="stand">${cur ? `Stand (bet ${cur})` : `Bet ${draft.bet} & stand`}</button>
+        </div>
+        ${cur ? '' : '<div class="center"><button class="link" data-act="pass">Sit out this round</button></div>'}`);
+    }
+    return wrap(`<p class="center" style="margin:4px 0 10px">${turnP ? `<b>${esc(turnP.name)}</b> is playing…` : 'Dealing…'}</p><div class="center">${skipBtn(turnP)}</div>`) + rebuyBtnWrap();
+  }
+
+  if (S.phase === 'banker') {
+    if (isBanker()) {
+      if (S.me.pending != null) return elvaroonHtml(S.me.pending);
+      return wrap(`<div class="center"><div class="turn-banner">Your turn, banker</div>
+          <p class="muted" style="margin:0 0 12px">Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.</p></div>
+        <div class="row"><button class="btn" data-act="card">Take a card</button><button class="btn alt" data-act="stand">Stand</button></div>`);
+    }
+    return wrap(`<p class="center" style="margin:4px 0 10px"><b>${esc(banker?.name||'')}</b> (banker) is playing…</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
+  }
+
+  if (S.phase === 'results') {
+    const empty = S.results && S.results.bankEmpty;
+    let inner;
+    if (isBanker() || isHost()) {
+      inner = `<div class="row">
+        <button class="btn" data-act="next">${empty ? 'Pass the bank & continue' : 'Deal the next round'}</button>
+        ${isBanker() && !empty ? '<button class="btn alt" data-act="closeBank">Close my bank & pass it on</button>' : ''}
+      </div>`;
+    } else {
+      inner = `<p class="center muted" style="margin:4px 0">Waiting for ${esc(banker?.name||'the banker')} to ${empty ? 'pass the bank' : 'deal the next round'}…</p>`;
+    }
+    return wrap(inner) + rebuyBtnWrap();
+  }
+  return '';
+}
+function rebuyBtnWrap(){ const r = rebuyBtn(); return r ? `<div style="margin:-4px 0 12px">${r}</div>` : ''; }
+
+function logHtml(){
+  const items = S.log.slice().reverse().map(l => `<div>${esc(l)}</div>`).join('');
+  return `<div class="panel"><h3>Table talk</h3><div class="logbox">${items}</div></div>`;
+}
+
+function rulesHtml(){
+  return `<div class="modal" data-act="closeModal"><div class="sheet" data-stop>
+    <h2>How to play</h2>
+    <ul>
+      <li><b>The deck:</b> 24 cards — two each of 1 to 12. The 2s and 11s have a fancy frame.</li>
+      <li><b>The goal:</b> get closer to 21 than the banker without going over.</li>
+      <li><b>The banker</b> puts chips in the bank. Everyone else plays against the bank, one at a time, starting to the banker's right.</li>
+      <li><b>All cards are secret.</b> Everyone starts with one card that only they can see, and every card after that is dealt the same way.</li>
+      <li><b>Your turn:</b> place a bet. Before each new card you can keep your bet or raise it. Stop (stand) whenever you like.</li>
+      <li><b>The bank limit:</b> all the bets on the table together can't be more than the bank.</li>
+      <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
+      <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
+      <li><b>Natural:</b> if your first two cards are both framed (2s and 11s), or two 12s, you win at once.</li>
+      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead.</li>
+      <li><b>The banker plays last</b> and can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
+      <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
+      <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also choose to pass the bank between rounds.</li>
+      <li>Out of chips? Take a fresh stack — it's play chips only.</li>
+    </ul>
+    <button class="btn full" data-act="closeModal">Got it</button>
+  </div></div>`;
+}
+
+// ---------------------------------------------------------------- render
+function setRegion(id, html){
+  if (regions[id] === html) return;
+  regions[id] = html;
+  const el = document.getElementById('r-' + id);
+  if (el) el.innerHTML = html;
+}
+function render(){
+  let want = !token ? 'home' : !S ? 'loading' : 'game';
+  if (want !== screen) {
+    screen = want;
+    for (const k in regions) delete regions[k];
+    if (want === 'home') app.innerHTML = homeHtml();
+    else if (want === 'loading') app.innerHTML = `<div class="wrap"><div class="hero"><h1>Kvitlech</h1><p style="margin-top:14px">Connecting to table ${esc(code)}…</p></div></div>`;
+    else app.innerHTML = `<div class="wrap"><div id="r-top"></div><div id="r-a"></div><div id="r-b"></div><div id="r-c"></div><div id="r-d"></div><div id="r-e"></div></div>`;
+  }
+  if (screen === 'game') {
+    const r = S.phase === 'lobby' ? lobbyRegions() : tableRegions();
+    setRegion('top', topbarHtml());
+    for (const k of ['a','b','c','d','e']) setRegion(k, r[k] || '');
+  }
+  let m = document.getElementById('modal-root');
+  if (modal && !m) { m = document.createElement('div'); m.id = 'modal-root'; document.body.appendChild(m); }
+  if (m) m.innerHTML = modal ? rulesHtml() : '';
+}
+
+// ---------------------------------------------------------------- input
+async function enter(kind){
+  const nameEl = document.getElementById('name');
+  const name = (nameEl?.value || '').trim();
+  if (!name) { toast('Please enter your name.'); nameEl?.focus(); return; }
+  store.set('kv_name', name);
+  let room = code;
+  if (kind === 'join' && !room) {
+    room = (document.getElementById('code')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if (!room) { toast('Type the table code your friend sent you.'); return; }
+  }
+  if (busy) return; busy = true;
+  try {
+    const res = kind === 'create' ? await api('create', { name }) : await api('join', { room, name });
+    code = res.room; token = res.token;
+    store.set('kv_tok_' + code, token);
+    history.replaceState(null, '', '?room=' + code);
+    render(); connect();
+  } catch (e) { toast(e.message); }
+  finally { busy = false; }
+}
+async function share(){
+  const link = location.origin + '/?room=' + S.code;
+  const text = `Join my Kvitlech table! Code: ${S.code}`;
+  if (navigator.share) { try { await navigator.share({ title: 'Kvitlech', text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied — paste it to your friends.', true); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = link; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Invite link copied — paste it to your friends.', true); } catch { toast(link, true); }
+    ta.remove();
+  }
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'closeModal' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
+  const a = el.dataset.act, v = Number(el.dataset.v);
+  const m = S && me();
+  switch (a) {
+    case 'create': return enter('create');
+    case 'join': return enter('join');
+    case 'newtable': code = ''; history.replaceState(null, '', '/'); screen = ''; return render();
+    case 'rules': modal = 'rules'; return render();
+    case 'closeModal': modal = null; return render();
+    case 'share': return share();
+    case 'start': return act('start');
+    case 'kick': return act('remove', { target: el.dataset.id });
+    case 'leave':
+      if (!leaveArmed) { leaveArmed = true; render(); setTimeout(() => { leaveArmed = false; if (S) render(); }, 4000); return; }
+      leaveArmed = false;
+      return api('act', { room: code, token, type: 'remove', target: S.you }).then(() => {
+        store.del('kv_tok_' + code); if (es) { es.close(); es = null; }
+        token = null; S = null; code = ''; history.replaceState(null, '', '/'); render();
+      }).catch(err => toast(err.message));
+    case 'bet-': draft.bet--; return render();
+    case 'bet+': draft.bet++; return render();
+    case 'betadd': draft.bet += v; return render();
+    case 'betset': draft.bet = v; return render();
+    case 'bank-': draft.bank--; return render();
+    case 'bank+': draft.bank++; return render();
+    case 'bankset': draft.bank = v; return render();
+    case 'openBank': return act('bank', { amount: draft.bank });
+    case 'card': return act('card', S.phase === 'play' ? { bet: draft.bet } : {});
+    case 'stand': return act('stand', S.phase === 'play' ? { bet: draft.bet } : {});
+    case 'pass': return act('pass');
+    case 'elv-keep': return act('elvaroon', { reject: false });
+    case 'elv-reject': return act('elvaroon', { reject: true });
+    case 'next': return act('next');
+    case 'closeBank': return act('closeBank');
+    case 'rebuy': return act('rebuy');
+    case 'skip': return act('skip');
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.change === 'settings') act('settings', { startChips: Number(e.target.value) });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && screen === 'home' && (e.target.id === 'name' || e.target.id === 'code')) enter(code || e.target.id === 'code' || document.getElementById('code')?.value ? 'join' : 'create');
+  if (e.key === 'Escape' && modal) { modal = null; render(); }
+});
+
+// ---------------------------------------------------------------- go
+render();
+if (token) connect();
+</script>
+</body>
+</html>
