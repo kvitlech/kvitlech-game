@@ -39,9 +39,10 @@ Edit or re-upload a file on GitHub (open the file and click the pencil, or **Add
 
 ## How the rules are set up
 - 24 cards: two each of 1–12. The 2s and 11s are framed.
-- A random player is the first banker and chooses how many chips go into the bank.
+- The host picks the first banker (or leaves it random) and can make anyone the banker between rounds. The banker chooses how many chips go into the bank.
 - Everyone is dealt one secret card. Every card stays secret. Players see others' cards only when a hand ends early (over 21, exactly 21, natural) and when the round is over.
-- Players take turns starting at the banker's right. You bet, then before each new card you keep or raise the bet. You can stop at any time, or sit out the round before betting.
+- Players take turns starting at the banker's right. You bet, then before each new card you keep or change the bet within the table rules. You can stop at any time, or sit out the round before betting.
+- **Table rules (host only, tap ⚙ Rules between rounds):** starting chips, max bet per player, raising before a new card (any amount / up to N chips / not allowed), lowering before a new card (not allowed / up to N chips / any amount), and taking more chips (any amount any time / only when out / not allowed).
 - All open bets together can never exceed the bank. The game shows the most you can bet.
 - Over 21 loses at once. Exactly 21 is paid at once. A 12 counts as 12, 10 or 9, and the game always uses the best value.
 - Two framed cards (2s/11s) or two 12s as your first two cards win at once.
@@ -49,6 +50,6 @@ Edit or re-upload a file on GitHub (open the file and click the pencil, or **Add
 - The banker plays last and stops whenever they like. Ties go to the banker. If the banker goes over 21, every open bet wins.
 - Wins are paid even money (your bet back plus the same again).
 - When the bank is empty, the next player to the right becomes banker. The banker may also pass the bank on between rounds.
-- Out of chips? Take a fresh stack (the table shows how many refills each player took).
+- Extra chips each player has taken are shown next to their name.
 
 Choices I made where the rules didn't say: even-money payouts, the banker also wins with a natural (and then beats every open bet), and up to 8 players per table. If someone disconnects on their turn, the others can skip them after 20 seconds. The host can always skip.
