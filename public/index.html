@@ -308,7 +308,7 @@ function rulesSummary(s){
     s.raiseMode === 'none' ? L('No raising', 'בלי העלאה') : s.raiseMode === 'limit' ? L(`Raise up to ${s.raiseStep} per card`, `העלאה עד ${s.raiseStep} לכל קלף`) : L('Raise any amount', 'העלאה בכל סכום'),
     s.lowerMode === 'none' ? L('No lowering', 'בלי הורדה') : s.lowerMode === 'limit' ? L(`Lower up to ${s.lowerStep} per card`, `הורדה עד ${s.lowerStep} לכל קלף`) : L('Lower any amount', 'הורדה בכל סכום'),
     ...(s.elvaroon === false ? [L('No Elvaroon', 'בלי אלווארון')] : []),
-    ...(s.turnSecs ? [L(`${s.turnSecs}s per turn`, `${s.turnSecs} שניות לתור`)] : []),
+    ...(s.turnSecs ? [L(`${timerLabel(s.turnSecs)} per turn`, `${timerLabel(s.turnSecs)} לתור`)] : []),
   ].join(' · ');
 }
 
@@ -472,6 +472,11 @@ function hostBankerRow(){
     <select data-change="newBanker">${others.map(p => `<option value="${p.id}" ${p.id===draft.newBanker?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
     <button class="btn alt sm" data-act="setBanker">${L('the banker', 'לבנקאי')}</button></div>`;
 }
+const timerLabel = t => +t ? (+t >= 60 && +t % 60 === 0 ? L(`${t / 60} min`, `${t / 60} דק'`) : +t > 60 ? L(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} min`, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} דק'`) : L(`${t} sec`, `${t} שנ'`)) : L('Off', 'כבוי');
+document.addEventListener('input', e => {
+  const id = e.target.dataset && e.target.dataset.timerLabel;
+  if (id) document.getElementById(id).textContent = timerLabel(e.target.value);
+});
 // Rule sets the host saved on this device.
 const RULE_FIELDS = ['st-start', 'st-max', 'st-raise', 'st-raise-step', 'st-lower', 'st-lower-step', 'st-elv', 'st-timer'];
 function savedRules(){ try { return JSON.parse(store.get('kv_rules') || '{}'); } catch { return {}; } }
@@ -503,10 +508,11 @@ function settingsModalHtml(){
       <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>${upTo} <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> ${chips}</span></div>
       <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
     <div class="field"><label for="st-elv">${L('Elvaroon', 'אלווארון')}</label>
-      <select id="st-elv">${opt('on', s.elvaroon === false ? 'off' : 'on', L('On — at 11, a player may reject a drawn 11', 'פעיל — עם 11 אפשר לדחות 11 שנשלף'))}${opt('off', s.elvaroon === false ? 'off' : 'on', L('Off — every card is kept', 'כבוי — כל קלף נשאר'))}</select>
-      <small>${L('When on, the game asks the player each time; nothing happens on its own.', 'כשהוא פעיל, המשחק שואל את השחקן בכל פעם — שום דבר לא קורה לבד.')}</small></div>
+      <select id="st-elv">${opt('on', s.elvaroon === false ? 'off' : 'on', L('On', 'פעיל'))}${opt('off', s.elvaroon === false ? 'off' : 'on', L('Off', 'כבוי'))}</select>
+      <small>${L('At 11, a player who draws another 11 may reject it. When on, the game asks the player each time.', 'עם 11, שחקן ששולף עוד 11 יכול לדחות אותו. כשהחוק פעיל, המשחק שואל את השחקן בכל פעם.')}</small></div>
     <div class="field"><label for="st-timer">${L('Turn timer', 'טיימר לתור')}</label>
-      <select id="st-timer">${[0,30,45,60,90,120].map(t => `<option value="${t}" ${t===(s.turnSecs||0)?'selected':''}>${t ? L(`${t} seconds`, `${t} שניות`) : L('Off', 'כבוי')}</option>`).join('')}</select>
+      <div class="row" style="flex-wrap:nowrap"><input id="st-timer" type="range" min="0" max="180" step="5" value="${s.turnSecs || 0}" data-timer-label="st-timer-v" style="flex:1;padding:0;accent-color:var(--gold);background:none;border:0">
+        <b id="st-timer-v" style="min-width:86px;text-align:center;color:var(--gold)">${timerLabel(s.turnSecs || 0)}</b></div>
       <small>${L("When time runs out, the player stands (or sits out if they haven't bet yet). A banker who doesn't open the bank passes it on.", 'כשהזמן נגמר, השחקן עוצר (או לא משחק, אם עוד לא הימר). בנקאי שלא פותח את הבנק מעביר אותו הלאה.')}</small></div>
     ${savedRulesHtml()}
     ${locked ? `<div class="note" style="margin-bottom:12px">${L('A round is being played. You can save changes once it ends.', 'סיבוב משוחק עכשיו. אפשר לשמור שינויים כשהוא ייגמר.')}</div>` : ''}
@@ -1137,7 +1143,7 @@ document.addEventListener('click', e => {
 function fillRules(v){
   for (const id of RULE_FIELDS) {
     const f = document.getElementById(id);
-    if (f && v[id] != null) { f.value = v[id]; if (f.dataset.toggle) document.getElementById(f.dataset.toggle).hidden = f.value !== 'limit'; }
+    if (f && v[id] != null) { f.value = v[id]; if (f.dataset.toggle) document.getElementById(f.dataset.toggle).hidden = f.value !== 'limit'; if (f.dataset.timerLabel) document.getElementById(f.dataset.timerLabel).textContent = timerLabel(f.value); }
   }
 }
 document.addEventListener('change', e => {

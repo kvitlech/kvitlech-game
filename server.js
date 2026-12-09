@@ -497,7 +497,7 @@ function changeSettings(room, actor, body) {
   if (s.raiseMode === 'limit' && body.raiseStep != null) s.raiseStep = num(body.raiseStep, 1, 100000, T`The raise limit must be at least 1 chip.`);
   if (body.lowerMode != null) { if (!['none', 'any', 'limit'].includes(body.lowerMode)) fail(T`Bad lowering rule.`); s.lowerMode = body.lowerMode; }
   if (body.elvaroon != null) s.elvaroon = body.elvaroon === true || body.elvaroon === 'on';
-  if (body.turnSecs != null) { const t = toInt(body.turnSecs); if (![0, 30, 45, 60, 90, 120].includes(t)) fail(T`Bad timer setting.`); s.turnSecs = t; }
+  if (body.turnSecs != null) { const t = toInt(body.turnSecs); if (!(t === 0 || (t >= 5 && t <= 300))) fail(T`Bad timer setting.`); s.turnSecs = t; }
   if (s.lowerMode === 'limit' && body.lowerStep != null) s.lowerStep = num(body.lowerStep, 1, 100000, T`The lowering limit must be at least 1 chip.`);
   const chipsChanged = s.startChips !== room.settings.startChips;
   room.settings = s;
