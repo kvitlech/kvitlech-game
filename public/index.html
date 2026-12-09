@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,14 +15,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Inter:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg1:#1f3150; --bg2:#121a2b; --bg3:#0b1120;
     --ink:#efe7d6; --muted:#a9b2c4; --line:rgba(255,255,255,.12); --glass:rgba(255,255,255,.055);
     --gold:#d9ab42; --gold-d:#b8862a; --paper:#f6eedb; --paper-ink:#2a1d12;
     --win:#4fb37f; --lose:#e06b5f; --serif:'Frank Ruhl Libre',Georgia,'Times New Roman',serif;
-    --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    --sans:Inter,Rubik,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   }
   *{box-sizing:border-box}
   [hidden]{display:none!important}
@@ -94,7 +94,7 @@
   /* table */
   .bankbox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .bank-num{font:900 38px var(--serif);color:var(--gold);line-height:1}
-  .chip-ico{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-right:.25em;
+  .chip-ico{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-inline-end:.25em;
     background:radial-gradient(circle at 50% 50%,#f3d27a 0 35%,#b8862a 36% 48%,#f3d27a 49% 62%,#9b6f1f 63%)}
   .seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:12px}
   .seat{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 11px;transition:box-shadow .2s,border-color .2s}
@@ -123,7 +123,7 @@
   .results .line:first-of-type{border-top:0}
   .results .who{flex:1;min-width:0}
   .results .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .results .delta{font:800 17px var(--sans);min-width:56px;text-align:right}
+  .results .delta{font:800 17px var(--sans);min-width:56px;text-align:end;direction:ltr;unicode-bidi:isolate}
   .pos{color:var(--win)} .neg{color:var(--lose)} .zero{color:var(--muted)}
   .logbox{font-size:14px;color:var(--muted);max-height:210px;overflow:auto}
   .logbox div{padding:4px 0;border-top:1px dashed rgba(255,255,255,.07)}
@@ -158,14 +158,18 @@
   #wake.show{display:flex}
   #wake .spin{width:14px;height:14px;border-radius:50%;border:2px solid #f6e3b0;border-right-color:transparent;animation:spin 0.8s linear infinite;flex:none}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .install-ico{width:22px;height:22px;border-radius:6px;vertical-align:-5px;margin-right:6px}
+  .install-ico{width:22px;height:22px;border-radius:6px;vertical-align:-5px;margin-inline-end:6px}
+  .langbar{display:flex;justify-content:flex-end;margin-bottom:-6px}
+  .ltr{direction:ltr;unicode-bidi:isolate}
+  [dir=rtl] .tag{text-transform:none;letter-spacing:0;font-size:11px}
+  [dir=rtl] .stepper{direction:ltr}
   @media(max-width:420px){.card.big{width:74px;height:108px;font-size:42px}.hero h1{font-size:44px}.seats{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
-<div id="wake"><span class="spin"></span><span>Waking up the game server… this can take up to a minute.</span></div>
+<div id="wake"><span class="spin"></span><span id="wake-txt">Waking up the game server… this can take up to a minute.</span></div>
 <script>
 'use strict';
 // ---------------------------------------------------------------- helpers
@@ -176,13 +180,29 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v); } catch { mem[k]=v; } },
   del(k){ try { localStorage.removeItem(k); } catch { delete mem[k]; } },
 };
+// ---------------------------------------------------------------- language
+let lang = store.get('kv_lang') || (/^he|^iw/i.test(navigator.language || '') ? 'he' : 'en');
+const L = (en, he) => lang === 'he' ? he : en;   // pick the text for the chosen language
+const msg = m => (m && typeof m === 'object') ? (m[lang] || m.en) : String(m);
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = L('ltr', 'rtl');
+  document.title = L('Kvitlech — play with friends', 'קוויטלעך — משחקים עם חברים');
+  const w = document.getElementById('wake-txt');
+  if (w) w.textContent = L('Waking up the game server… this can take up to a minute.', 'מעירים את שרת המשחק… זה יכול לקחת עד דקה.');
+}
+function setLang(l){
+  lang = l; store.set('kv_lang', l); applyLang();
+  screen = ''; closeModal(); render();
+}
+const langBtn = short => `<button class="pill" data-act="lang" title="${L('עברית / Hebrew','English / אנגלית')}">${short ? L('עב','EN') : L('עברית','English')}</button>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function totals(cards){ let s=new Set([0]); for(const c of cards){ const o=c===12?[12,10,9]:[c]; const n=new Set(); for(const t of s) for(const x of o) n.add(t+x); s=n; } return [...s].sort((a,b)=>a-b); }
 function best(cards){ const ok=totals(cards).filter(t=>t<=21); return ok.length?Math.max(...ok):null; }
 
 let toastTimer;
-function toast(msg, ok){ const t=document.getElementById('toast'); t.textContent=msg; t.className='show'+(ok?' ok':''); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.className=ok?'ok':'',3200); }
+function toast(text, ok){ const t=document.getElementById('toast'); t.textContent=text; t.className='show'+(ok?' ok':''); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.className=ok?'ok':'',3200); }
 
 // ---------------------------------------------------------------- state
 const params = new URLSearchParams(location.search);
@@ -196,7 +216,7 @@ let lastCardCount = 0, newCard = false;
 async function api(path, body){
   const r = await fetch('/api/' + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   let data = {}; try { data = await r.json(); } catch {}
-  if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!r.ok) throw new Error(L(data.error, data.error_he || data.error) || L('Something went wrong. Please try again.', 'משהו השתבש. נסו שוב.'));
   return data;
 }
 async function act(type, extra){
@@ -214,10 +234,10 @@ function openModal(inner){
 function closeModal(){ const m = document.getElementById('modal-root'); if (m) m.innerHTML = ''; }
 function rulesSummary(s){
   return [
-    s.maxBet ? `Max bet ${s.maxBet}` : 'No max bet',
-    s.raiseMode === 'none' ? 'No raising' : s.raiseMode === 'limit' ? `Raise up to ${s.raiseStep} per card` : 'Raise any amount',
-    s.lowerMode === 'none' ? 'No lowering' : s.lowerMode === 'limit' ? `Lower up to ${s.lowerStep} per card` : 'Lower any amount',
-    s.topUp === 'anytime' ? 'Take chips any time' : s.topUp === 'whenOut' ? 'Refill when out of chips' : 'No extra chips',
+    s.maxBet ? L(`Max bet ${s.maxBet}`, `הימור מקסימלי ${s.maxBet}`) : L('No max bet', 'בלי הגבלת הימור'),
+    s.raiseMode === 'none' ? L('No raising', 'בלי העלאה') : s.raiseMode === 'limit' ? L(`Raise up to ${s.raiseStep} per card`, `העלאה עד ${s.raiseStep} לכל קלף`) : L('Raise any amount', 'העלאה בכל סכום'),
+    s.lowerMode === 'none' ? L('No lowering', 'בלי הורדה') : s.lowerMode === 'limit' ? L(`Lower up to ${s.lowerStep} per card`, `הורדה עד ${s.lowerStep} לכל קלף`) : L('Lower any amount', 'הורדה בכל סכום'),
+    s.topUp === 'anytime' ? L('Take chips any time', "לקיחת ז'יטונים בכל זמן") : s.topUp === 'whenOut' ? L('Refill when out of chips', "מילוי כשנגמרים הז'יטונים") : L('No extra chips', "בלי ז'יטונים נוספים"),
   ].join(' · ');
 }
 
@@ -230,7 +250,7 @@ function connect(){
     newCard = n > lastCardCount && n > 0; lastCardCount = n;
     render();
   };
-  es.addEventListener('gone', () => { es.close(); es = null; forget('You are no longer at this table.'); });
+  es.addEventListener('gone', () => { es.close(); es = null; forget(L('You are no longer at this table.', 'כבר יצאת מהשולחן הזה.')); });
   es.onerror = () => render();
   es.onopen = () => render();
 }
@@ -270,13 +290,14 @@ function serverReady(){
   readyPromise.finally(() => setTimeout(() => { readyPromise = null; }, 60000));
   return readyPromise;
 }
+applyLang();
 serverReady();
 
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let installPrompt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (screen === 'home') { screen = ''; render(); } });
-addEventListener('appinstalled', () => { installPrompt = null; toast('Kvitlech is on your home screen.', true); if (screen === 'home') { screen = ''; render(); } });
+addEventListener('appinstalled', () => { installPrompt = null; toast(L('Kvitlech is on your home screen.', 'קוויטלעך נמצא במסך הבית שלך.'), true); if (screen === 'home') { screen = ''; render(); } });
 async function install(){
   if (installPrompt) {
     installPrompt.prompt();
@@ -286,13 +307,16 @@ async function install(){
   openModal(installHelpHtml());
 }
 function installHelpHtml(){
-  const ios = `<h3>iPhone / iPad</h3><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow up).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>`;
-  const android = `<h3>Android</h3><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>`;
-  const pc = `<h3>Computer</h3><ol><li>In Chrome or Edge, click the install icon at the right end of the address bar.</li><li>Or open the <b>⋮</b> menu and choose <b>Install Kvitlech</b>.</li></ol>`;
-  return `<h2>Put Kvitlech on your home screen</h2>
-    <p class="muted">It opens full screen like a normal app. Nothing to download from a store, and it's free.</p>
+  const ios = L(`<h3>iPhone / iPad</h3><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow up).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>`,
+    `<h3>אייפון / אייפד</h3><ol><li>פותחים את הדף ב-<b>Safari</b>.</li><li>מקישים על כפתור <b>השיתוף</b> (הריבוע עם החץ למעלה).</li><li>מקישים על <b>הוספה למסך הבית</b> ואז על <b>הוספה</b>.</li></ol>`);
+  const android = L(`<h3>Android</h3><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>`,
+    `<h3>אנדרואיד</h3><ol><li>פותחים את הדף ב-<b>Chrome</b>.</li><li>מקישים על התפריט <b>⋮</b> למעלה.</li><li>מקישים על <b>התקנת האפליקציה</b> או <b>הוספה למסך הבית</b>.</li></ol>`);
+  const pc = L(`<h3>Computer</h3><ol><li>In Chrome or Edge, click the install icon at the right end of the address bar.</li><li>Or open the <b>⋮</b> menu and choose <b>Install Kvitlech</b>.</li></ol>`,
+    `<h3>מחשב</h3><ol><li>ב-Chrome או ב-Edge, לוחצים על סמל ההתקנה בקצה שורת הכתובת.</li><li>או פותחים את התפריט <b>⋮</b> ובוחרים <b>התקנת Kvitlech</b>.</li></ol>`);
+  return `<h2>${L('Put Kvitlech on your home screen', 'קוויטלעך במסך הבית')}</h2>
+    <p class="muted">${L("It opens full screen like a normal app. Nothing to download from a store, and it's free.", 'נפתח במסך מלא כמו אפליקציה רגילה. בלי חנות אפליקציות, ובחינם.')}</p>
     ${isIOS ? ios + android : android + ios}${pc}
-    <button class="btn full" data-act="closeModal">Got it</button>`;
+    <button class="btn full" data-act="closeModal">${L('Got it', 'הבנתי')}</button>`;
 }
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
@@ -310,10 +334,10 @@ function cardHtml(v, size, isNew){
 function totalText(cards){
   if (!cards.length) return '';
   const all = totals(cards), ok = all.filter(t => t <= 21);
-  if (!ok.length) return `Over 21`;
+  if (!ok.length) return L('Over 21', 'מעל 21');
   const b = Math.max(...ok);
   const others = ok.filter(t => t !== b).reverse();
-  return `Total ${b}` + (others.length ? ` <span>(or ${others.join(', ')})</span>` : '');
+  return L(`Total ${b}`, `סה"כ ${b}`) + (others.length ? ` <span>(${L('or', 'או')} ${others.join(', ')})</span>` : '');
 }
 const P = id => S.players.find(p => p.id === id);
 const me = () => P(S.you);
@@ -325,30 +349,34 @@ function seatOrder(){
   if (i < 0) return S.players;
   return [...S.players.slice(i), ...S.players.slice(0, i)];
 }
+const NOTES = { 'no chips': ["No chips", "אין ז'יטונים"], 'bank fully covered': ['Bank fully covered', 'הבנק מכוסה במלואו'],
+  'joins next round': ['Joins next round', 'מצטרף בסיבוב הבא'], 'sat out': ['Sat out', 'לא שיחק'], 'skipped': ['Skipped', 'דילגו עליו'] };
+const noteText = n => NOTES[n] ? L(...NOTES[n]) : cap1(n);
 function statusOf(p){
   const ph = S.phase;
   if (p.id === S.bankerId && ph !== 'lobby') {
-    if (ph === 'bank') return ['Opening the bank…','hot'];
-    if (ph === 'banker') return ['Playing the bank…','hot'];
-    return ['Banker',''];
+    if (ph === 'bank') return [L('Opening the bank…', 'פותח את הבנק…'),'hot'];
+    if (ph === 'banker') return [L('Playing the bank…', 'משחק את הבנק…'),'hot'];
+    return [L('Banker', 'בנקאי'),''];
   }
+  const n = v => `<span class="ltr">${v}</span>`;
   switch (p.status) {
-    case 'waiting': return ['Waiting for turn',''];
-    case 'playing': return [p.bet ? `Playing · bet ${p.bet}` : 'Thinking…','hot'];
-    case 'stood': return [`Stands · bet ${p.bet}`,''];
-    case 'bust': return [`Over 21 · −${p.bet}`,'bad'];
-    case 'won21': return [`21! · +${p.paid}`,'good'];
-    case 'natural': return [`Natural! · +${p.paid}`,'good'];
-    case 'won': return [`Won · +${p.paid}`,'good'];
-    case 'lost': return [`Lost · −${p.bet}`,'bad'];
-    default: return [p.note ? cap1(p.note) : (ph === 'lobby' || ph === 'bank' ? '' : 'Not in this round'), ''];
+    case 'waiting': return [L('Waiting for turn', 'מחכה לתור'),''];
+    case 'playing': return [p.bet ? L(`Playing · bet ${p.bet}`, `משחק · הימור ${p.bet}`) : L('Thinking…', 'חושב…'),'hot'];
+    case 'stood': return [L(`Stands · bet ${p.bet}`, `עוצר · הימור ${p.bet}`),''];
+    case 'bust': return [L('Over 21', 'מעל 21') + ' · ' + n('−' + p.bet),'bad'];
+    case 'won21': return ['21! · ' + n('+' + p.paid),'good'];
+    case 'natural': return [L('Natural!', 'ניצחון מיידי!') + ' · ' + n('+' + p.paid),'good'];
+    case 'won': return [L('Won', 'ניצח') + ' · ' + n('+' + p.paid),'good'];
+    case 'lost': return [L('Lost', 'הפסיד') + ' · ' + n('−' + p.bet),'bad'];
+    default: return [p.note ? noteText(p.note) : (ph === 'lobby' || ph === 'bank' ? '' : L('Not in this round', 'לא בסיבוב הזה')), ''];
   }
 }
 function skipBtn(target){
   if (!target || target.id === S.you) return '';
   const off = offlineMs(target) > 20000;
-  if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.</p>`;
-  return `<button class="btn alt sm" data-act="skip">Skip ${esc(target.name)}${off ? ' (offline)' : ''}</button>`;
+  if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${L(`${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.`, `נראה ש${esc(target.name)} לא מחובר. אם לא יחזור בקרוב, אפשר יהיה לדלג עליו.`)}</p>`;
+  return `<button class="btn alt sm" data-act="skip">${L(`Skip ${esc(target.name)}`, `לדלג על ${esc(target.name)}`)}${off ? L(' (offline)', ' (לא מחובר)') : ''}</button>`;
 }
 function canTakeChips(){
   const m = me();
@@ -358,92 +386,96 @@ function rebuyBtn(){
   const m = me();
   if (!m || m.chips > 0 || S.phase === 'lobby') return '';
   if (['playing','stood'].includes(m.status)) return '';
-  if (S.settings.topUp === 'off') return `<div class="note">You're out of chips, and taking more is turned off at this table.</div>`;
-  if (S.settings.topUp === 'anytime') return `<div class="note">You're out of chips. <button class="btn sm" data-act="chipsModal" style="margin-left:6px">Take more chips</button></div>`;
+  if (S.settings.topUp === 'off') return `<div class="note">${L("You're out of chips, and taking more is turned off at this table.", "נגמרו לך הז'יטונים, ובשולחן הזה אי אפשר לקחת עוד.")}</div>`;
+  if (S.settings.topUp === 'anytime') return `<div class="note">${L("You're out of chips.", "נגמרו לך הז'יטונים.")} <button class="btn sm" data-act="chipsModal" style="margin-inline-start:6px">${L('Take more chips', "לקחת עוד ז'יטונים")}</button></div>`;
   if (isBanker() && S.bank > 0) return '';
-  return `<div class="note">You're out of chips. <button class="btn sm" data-act="rebuy" style="margin-left:6px">Take a fresh ${S.settings.startChips}</button></div>`;
+  return `<div class="note">${L("You're out of chips.", "נגמרו לך הז'יטונים.")} <button class="btn sm" data-act="rebuy" style="margin-inline-start:6px">${L(`Take a fresh ${S.settings.startChips}`, `לקחת ${S.settings.startChips} חדשים`)}</button></div>`;
 }
 function hostBankerRow(){
   if (!isHost() || (S.phase !== 'bank' && S.phase !== 'results')) return '';
   const others = S.players.filter(p => p.id !== S.bankerId);
   if (!others.length) return '';
   if (!others.some(p => p.id === draft.newBanker)) draft.newBanker = others[0].id;
-  return `<div class="hostrow"><span class="muted small">Host: make</span>
+  return `<div class="hostrow"><span class="muted small">${L('Host: make', 'מארח: להפוך את')}</span>
     <select data-change="newBanker">${others.map(p => `<option value="${p.id}" ${p.id===draft.newBanker?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
-    <button class="btn alt sm" data-act="setBanker">the banker</button></div>`;
+    <button class="btn alt sm" data-act="setBanker">${L('the banker', 'לבנקאי')}</button></div>`;
 }
 function settingsModalHtml(){
   const s = S.settings, lobby = S.phase === 'lobby';
   const locked = S.phase === 'play' || S.phase === 'banker';
   const opt = (v, cur, label) => `<option value="${v}" ${v===cur?'selected':''}>${label}</option>`;
-  return `<h2>Table rules</h2>
-    <p class="muted small" style="margin-top:0">Only you (the host) can change these. Everyone sees them at the top of the table.</p>
-    ${lobby ? `<div class="field"><label for="st-start">Everyone starts with</label><input id="st-start" type="number" inputmode="numeric" min="10" max="100000" value="${s.startChips}"></div>` : ''}
-    <div class="field"><label for="st-max">Max bet per player</label>
-      <input id="st-max" type="number" inputmode="numeric" min="1" placeholder="No limit" value="${s.maxBet || ''}">
-      <small>The most one player can have bet on a hand. Leave empty for no limit.</small></div>
-    <div class="field"><label for="st-raise">Raising before a new card</label>
-      <div class="row"><select id="st-raise" data-toggle="st-raise-w">${opt('any',s.raiseMode,'Any amount')}${opt('limit',s.raiseMode,'Limited per card')}${opt('none',s.raiseMode,'Not allowed')}</select>
-      <span id="st-raise-w" class="row" style="gap:8px" ${s.raiseMode==='limit'?'':'hidden'}>up to <input id="st-raise-step" type="number" inputmode="numeric" min="1" value="${s.raiseStep}"> chips</span></div></div>
-    <div class="field"><label for="st-lower">Lowering before a new card</label>
-      <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,'Not allowed')}${opt('limit',s.lowerMode,'Limited per card')}${opt('any',s.lowerMode,'Any amount')}</select>
-      <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>up to <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> chips</span></div>
-      <small>Bets never go below 1.</small></div>
-    <div class="field"><label for="st-topup">Taking more chips</label>
-      <select id="st-topup">${opt('anytime',s.topUp,'Any amount, any time (between hands)')}${opt('whenOut',s.topUp,`Only when out — a fresh ${s.startChips}`)}${opt('off',s.topUp,'Not allowed')}</select></div>
-    ${locked ? '<div class="note" style="margin-bottom:12px">A round is being played. You can save changes once it ends.</div>' : ''}
-    <div class="row"><button class="btn" data-act="saveSettings" ${locked?'disabled':''}>Save rules</button><button class="btn alt" data-act="closeModal">Cancel</button></div>`;
+  const any = L('Any amount', 'כל סכום'), lim = L('Limited per card', 'מוגבל לכל קלף'), no = L('Not allowed', 'אסור');
+  const upTo = L('up to', 'עד'), chips = L('chips', "ז'יטונים");
+  return `<h2>${L('Table rules', 'חוקי השולחן')}</h2>
+    <p class="muted small" style="margin-top:0">${L('Only you (the host) can change these. Everyone sees them at the top of the table.', 'רק את/ה (המארח) יכול לשנות אותם. כולם רואים אותם בראש השולחן.')}</p>
+    ${lobby ? `<div class="field"><label for="st-start">${L('Everyone starts with', "כל אחד מתחיל עם")}</label><input id="st-start" type="number" inputmode="numeric" min="10" max="100000" value="${s.startChips}"></div>` : ''}
+    <div class="field"><label for="st-max">${L('Max bet per player', 'הימור מקסימלי לשחקן')}</label>
+      <input id="st-max" type="number" inputmode="numeric" min="1" placeholder="${L('No limit', 'בלי הגבלה')}" value="${s.maxBet || ''}">
+      <small>${L('The most one player can have bet on a hand. Leave empty for no limit.', 'הכי הרבה ששחקן אחד יכול להמר על יד. ריק = בלי הגבלה.')}</small></div>
+    <div class="field"><label for="st-raise">${L('Raising before a new card', 'העלאה לפני קלף חדש')}</label>
+      <div class="row"><select id="st-raise" data-toggle="st-raise-w">${opt('any',s.raiseMode,any)}${opt('limit',s.raiseMode,lim)}${opt('none',s.raiseMode,no)}</select>
+      <span id="st-raise-w" class="row" style="gap:8px" ${s.raiseMode==='limit'?'':'hidden'}>${upTo} <input id="st-raise-step" type="number" inputmode="numeric" min="1" value="${s.raiseStep}"> ${chips}</span></div></div>
+    <div class="field"><label for="st-lower">${L('Lowering before a new card', 'הורדה לפני קלף חדש')}</label>
+      <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,no)}${opt('limit',s.lowerMode,lim)}${opt('any',s.lowerMode,any)}</select>
+      <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>${upTo} <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> ${chips}</span></div>
+      <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
+    <div class="field"><label for="st-topup">${L('Taking more chips', "לקיחת ז'יטונים נוספים")}</label>
+      <select id="st-topup">${opt('anytime',s.topUp,L('Any amount, any time (between hands)', 'כל סכום, בכל זמן (בין ידיים)'))}${opt('whenOut',s.topUp,L(`Only when out — a fresh ${s.startChips}`, `רק כשנגמרים — ${s.startChips} חדשים`))}${opt('off',s.topUp,no)}</select></div>
+    ${locked ? `<div class="note" style="margin-bottom:12px">${L('A round is being played. You can save changes once it ends.', 'סיבוב משוחק עכשיו. אפשר לשמור שינויים כשהוא ייגמר.')}</div>` : ''}
+    <div class="row"><button class="btn" data-act="saveSettings" ${locked?'disabled':''}>${L('Save rules', 'שמירת החוקים')}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
 }
 function chipsModalHtml(){
-  return `<h2>Take more chips</h2>
-    <p class="muted" style="margin-top:0">Play chips only. Everyone can see how many extra chips each player has taken.</p>
-    <div class="field"><label for="tk-amt">How many?</label><input id="tk-amt" type="number" inputmode="numeric" min="1" max="100000" value="${S.settings.startChips}"></div>
+  return `<h2>${L('Take more chips', "לקחת עוד ז'יטונים")}</h2>
+    <p class="muted" style="margin-top:0">${L('Play chips only. Everyone can see how many extra chips each player has taken.', "ז'יטונים למשחק בלבד. כולם רואים כמה ז'יטונים נוספים כל שחקן לקח.")}</p>
+    <div class="field"><label for="tk-amt">${L('How many?', 'כמה?')}</label><input id="tk-amt" type="number" inputmode="numeric" min="1" max="100000" value="${S.settings.startChips}"></div>
     <div class="quick" style="justify-content:flex-start">${[10,50,100,500,1000].map(n => `<button class="btn alt sm" data-act="tkset" data-v="${n}">${n}</button>`).join('')}</div>
-    <div class="row"><button class="btn" data-act="takeChips">Take chips</button><button class="btn alt" data-act="closeModal">Cancel</button></div>`;
+    <div class="row"><button class="btn" data-act="takeChips">${L('Take chips', "לקחת ז'יטונים")}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
 }
 
 // ---------------------------------------------------------------- screens
 function homeHtml(){
   const name = esc(store.get('kv_name') || '');
   return `<div class="wrap">
+    <div class="langbar">${langBtn()}</div>
     <div class="hero">
-      <div class="fan">${cardHtml(11,'big')}${cardHtml(12,'big')}${cardHtml(2,'big')}</div>
-      <h1>Kvitlech</h1>
-      <div class="heb-title">קוויטלעך</div>
-      <p>The old Hanukkah card game. Get closer to 21 than the banker — together, each on your own phone or computer. Play chips only.</p>
+      <div class="fan ltr">${cardHtml(11,'big')}${cardHtml(12,'big')}${cardHtml(2,'big')}</div>
+      <h1>${L('Kvitlech', 'קוויטלעך')}</h1>
+      <div class="heb-title">${L('קוויטלעך', 'Kvitlech')}</div>
+      <p>${L('The old Hanukkah card game. Get closer to 21 than the banker — together, each on your own phone or computer. Play chips only.', "משחק הקלפים הוותיק של חנוכה. מתקרבים ל-21 יותר מהבנקאי — ביחד, כל אחד מהטלפון או מהמחשב שלו. ז'יטונים למשחק בלבד.")}</p>
     </div>
     <div class="panel">
-      <label for="name">Your name</label>
-      <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Dina" value="${name}">
+      <label for="name">${L('Your name', 'השם שלך')}</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="${L('e.g. Dina', 'למשל: דינה')}" value="${name}">
       ${code ? `
-        <p style="margin:14px 0 10px">You're joining table <b style="color:var(--gold);letter-spacing:2px">${esc(code)}</b></p>
-        <button class="btn full" data-act="join">Join the table</button>
-        <div class="center"><button class="link" data-act="newtable">Start a different table instead</button></div>
+        <p style="margin:14px 0 10px">${L('You\'re joining table', 'מצטרפים לשולחן')} <b class="ltr" style="color:var(--gold);letter-spacing:2px">${esc(code)}</b></p>
+        <button class="btn full" data-act="join">${L('Join the table', 'להצטרף לשולחן')}</button>
+        <div class="center"><button class="link" data-act="newtable">${L('Start a different table instead', 'לפתוח שולחן אחר במקום')}</button></div>
       ` : `
         <div style="height:12px"></div>
-        <button class="btn full" data-act="create">Create a new table</button>
-        <div class="or">or join friends</div>
+        <button class="btn full" data-act="create">${L('Create a new table', 'לפתוח שולחן חדש')}</button>
+        <div class="or">${L('or join friends', 'או להצטרף לחברים')}</div>
         <div class="row">
-          <input id="code" class="grow" maxlength="5" placeholder="Table code" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px">
-          <button class="btn alt" data-act="join">Join</button>
+          <input id="code" class="grow" maxlength="5" placeholder="${L('Table code', 'קוד שולחן')}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px">
+          <button class="btn alt" data-act="join">${L('Join', 'הצטרפות')}</button>
         </div>
       `}
     </div>
-    <div class="center"><button class="link" data-act="rules">How to play</button></div>
-    ${isStandalone() ? '' : `<div class="center"><button class="btn alt" data-act="install"><img class="install-ico" src="/icon-192.png" alt="">${installPrompt ? 'Install the app' : 'Add to home screen'}</button></div>`}
+    <div class="center"><button class="link" data-act="rules">${L('How to play', 'איך משחקים')}</button></div>
+    ${isStandalone() ? '' : `<div class="center"><button class="btn alt" data-act="install"><img class="install-ico" src="/icon-192.png" alt="">${installPrompt ? L('Install the app', 'התקנת האפליקציה') : L('Add to home screen', 'הוספה למסך הבית')}</button></div>`}
   </div>`;
 }
 
 function topbarHtml(){
   const connected = es && es.readyState === 1;
   return `<div class="topbar">
-    <div class="brand">Kvitlech</div>
+    <div class="brand">${L('Kvitlech', 'קוויטלעך')}</div>
     <div class="row" style="gap:6px">
-      ${connected ? '' : '<span class="pill warn">Reconnecting…</span>'}
-      ${canTakeChips() ? '<button class="pill" data-act="chipsModal" title="Take more chips">+ Chips</button>' : ''}
-      ${isHost() ? '<button class="pill" data-act="settingsModal" title="Table rules">⚙ Rules</button>' : ''}
-      <button class="pill" data-act="share" title="Invite friends">Table ${esc(S.code)} ⤴</button>
-      <button class="pill" data-act="rules" aria-label="How to play">?</button>
+      ${connected ? '' : `<span class="pill warn">${L('Reconnecting…', 'מתחבר מחדש…')}</span>`}
+      ${canTakeChips() ? `<button class="pill" data-act="chipsModal" title="${L('Take more chips', "לקחת עוד ז'יטונים")}">${L('+ Chips', "+ ז'יטונים")}</button>` : ''}
+      ${isHost() ? `<button class="pill" data-act="settingsModal" title="${L('Table rules', 'חוקי השולחן')}">${L('⚙ Rules', '⚙ חוקים')}</button>` : ''}
+      <button class="pill" data-act="share" title="${L('Invite friends', 'להזמין חברים')}">${L('Table', 'שולחן')} <span class="ltr">${esc(S.code)}</span> ⤴</button>
+      ${langBtn(true)}
+      <button class="pill" data-act="rules" aria-label="${L('How to play', 'איך משחקים')}">?</button>
     </div>
   </div>`;
 }
@@ -452,30 +484,30 @@ function lobbyRegions(){
   const host = isHost();
   const players = S.players.map(p => `<li>
       <span class="dot ${p.online?'on':''}"></span>
-      <span class="nm">${esc(p.name)}${p.id===S.you?' <span class="muted">(you)</span>':''}</span>
-      ${p.id===S.hostId?'<span class="tag gold">host</span>':''}
-      ${host && p.id!==S.you ? `<button class="btn alt sm" data-act="kick" data-id="${p.id}">Remove</button>` : ''}
+      <span class="nm">${esc(p.name)}${p.id===S.you?` <span class="muted">${L('(you)', '(את/ה)')}</span>`:''}</span>
+      ${p.id===S.hostId?`<span class="tag gold">${L('host', 'מארח')}</span>`:''}
+      ${host && p.id!==S.you ? `<button class="btn alt sm" data-act="kick" data-id="${p.id}">${L('Remove', 'להוציא')}</button>` : ''}
     </li>`).join('');
   if (draft.firstBanker && !P(draft.firstBanker)) draft.firstBanker = '';
-  const bankerOpts = `<option value="">Random player</option>` + S.players.map(p => `<option value="${p.id}" ${p.id===draft.firstBanker?'selected':''}>${esc(p.name)}</option>`).join('');
+  const bankerOpts = `<option value="">${L('Random player', 'שחקן אקראי')}</option>` + S.players.map(p => `<option value="${p.id}" ${p.id===draft.firstBanker?'selected':''}>${esc(p.name)}</option>`).join('');
   return {
     a: `<div class="panel center">
-          <div class="muted small">Table code</div>
-          <div class="bigcode">${esc(S.code)}</div>
-          <button class="btn" data-act="share">Invite friends</button>
-          <p class="muted small" style="margin:12px 0 0">Send them the link, or they can open <b>${esc(location.host)}</b> and type the code.</p>
+          <div class="muted small">${L('Table code', 'קוד שולחן')}</div>
+          <div class="bigcode ltr">${esc(S.code)}</div>
+          <button class="btn" data-act="share">${L('Invite friends', 'להזמין חברים')}</button>
+          <p class="muted small" style="margin:12px 0 0">${L(`Send them the link, or they can open <b>${esc(location.host)}</b> and type the code.`, `שולחים להם את הקישור, או שהם פותחים את <b class="ltr">${esc(location.host)}</b> ומקלידים את הקוד.`)}</p>
         </div>`,
-    b: `<div class="panel"><h3>Players (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
+    b: `<div class="panel"><h3>${L('Players', 'שחקנים')} (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
     c: `<div class="panel">
-          <h3>Table rules</h3>
-          <p style="margin:0">Everyone starts with <b>${S.settings.startChips}</b> chips.</p>
+          <h3>${L('Table rules', 'חוקי השולחן')}</h3>
+          <p style="margin:0">${L(`Everyone starts with <b>${S.settings.startChips}</b> chips.`, `כל אחד מתחיל עם <b>${S.settings.startChips}</b> ז'יטונים.`)}</p>
           <p class="muted small" style="margin:4px 0 0">${rulesSummary(S.settings)}</p>
           ${host ? `
-            <button class="btn alt sm" data-act="settingsModal" style="margin-top:10px">⚙ Change rules</button>
-            <div class="field" style="margin:16px 0 12px"><label for="firstBanker">First banker</label>
+            <button class="btn alt sm" data-act="settingsModal" style="margin-top:10px">${L('⚙ Change rules', '⚙ שינוי חוקים')}</button>
+            <div class="field" style="margin:16px 0 12px"><label for="firstBanker">${L('First banker', 'בנקאי ראשון')}</label>
               <select id="firstBanker" data-change="firstBanker">${bankerOpts}</select></div>
-            <button class="btn full" data-act="start" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Waiting for at least one more player…':'Start the game'}</button>
-          ` : `<p class="center muted" style="margin:14px 0 0">Waiting for ${esc(P(S.hostId)?.name || 'the host')} to start the game…</p>`}
+            <button class="btn full" data-act="start" ${S.players.length<2?'disabled':''}>${S.players.length<2?L('Waiting for at least one more player…', 'מחכים לעוד שחקן אחד לפחות…'):L('Start the game', 'להתחיל את המשחק')}</button>
+          ` : `<p class="center muted" style="margin:14px 0 0">${L(`Waiting for ${esc(P(S.hostId)?.name || 'the host')} to start the game…`, `מחכים ש${esc(P(S.hostId)?.name || 'המארח')} יתחיל את המשחק…`)}</p>`}
         </div>`,
     d: '',
     e: leaveHtml(),
@@ -485,7 +517,7 @@ function lobbyRegions(){
 function leaveHtml(){
   const can = S.phase === 'lobby' || S.phase === 'bank' || S.phase === 'results';
   if (!can) return '';
-  return `<div class="center"><button class="link" data-act="leave">${leaveArmed ? 'Tap again to leave the table' : 'Leave the table'}</button></div>`;
+  return `<div class="center"><button class="link" data-act="leave">${leaveArmed ? L('Tap again to leave the table', 'להקיש שוב כדי לצאת מהשולחן') : L('Leave the table', 'לצאת מהשולחן')}</button></div>`;
 }
 
 function tableRegions(){
@@ -496,21 +528,21 @@ function tableRegions(){
     const [txt, cls] = statusOf(p);
     const minis = p.cards ? p.cards.map(c => cardHtml(c,'mini')).join('') : Array.from({length:p.cardCount}, () => cardHtml(null,'mini')).join('');
     return `<div class="seat ${turn?'turn':''} ${p.id===S.you?'me':''}">
-      <div class="seat-top"><span class="dot ${p.online?'on':''}" title="${p.online?'online':'offline'}"></span>
-        <span class="nm">${esc(p.name)}${p.id===S.you?' <i>(you)</i>':''}</span>
-        ${p.id===S.bankerId?'<span class="tag gold">banker</span>':''}
+      <div class="seat-top"><span class="dot ${p.online?'on':''}" title="${p.online?L('online','מחובר'):L('offline','לא מחובר')}"></span>
+        <span class="nm">${esc(p.name)}${p.id===S.you?` <i>${L('(you)', '(את/ה)')}</i>`:''}</span>
+        ${p.id===S.bankerId?`<span class="tag gold">${L('banker', 'בנקאי')}</span>`:''}
       </div>
-      <div class="chips"><span class="chip-ico"></span>${p.chips}${p.taken?` <span class="muted small">· took ${p.taken}</span>`:''}</div>
-      <div class="minis">${minis}</div>
+      <div class="chips"><span class="chip-ico"></span>${p.chips}${p.taken?` <span class="muted small">· ${L('took', 'לקח')} ${p.taken}</span>`:''}</div>
+      <div class="minis ltr">${minis}</div>
       <div class="st ${cls}">${txt || '&nbsp;'}</div>
     </div>`;
   }).join('');
 
   const bankA = `<div class="panel bankbox">
-      <div><div class="muted small">Bank</div><div class="bank-num"><span class="chip-ico"></span>${S.bank}</div></div>
-      <div style="text-align:right">
-        <div><span class="muted">Banker:</span> <b>${esc(banker ? banker.name : '—')}</b>${isBanker()?' <span class="muted">(you)</span>':''}</div>
-        <div class="muted small">${S.round ? `Round ${S.round}` : ''}${S.phase==='play'||S.phase==='banker' ? ` · open bets ${S.openBets} · ${S.deck} cards left` : ''}</div>
+      <div><div class="muted small">${L('Bank', 'בנק')}</div><div class="bank-num"><span class="chip-ico"></span>${S.bank}</div></div>
+      <div style="text-align:end">
+        <div><span class="muted">${L('Banker:', 'בנקאי:')}</span> <b>${esc(banker ? banker.name : '—')}</b>${isBanker()?` <span class="muted">${L('(you)', '(את/ה)')}</span>`:''}</div>
+        <div class="muted small">${S.round ? L(`Round ${S.round}`, `סיבוב ${S.round}`) : ''}${S.phase==='play'||S.phase==='banker' ? L(` · open bets ${S.openBets} · ${S.deck} cards left`, ` · הימורים פתוחים ${S.openBets} · נשארו ${S.deck} קלפים`) : ''}</div>
       </div>
       <div class="rules-line" style="flex-basis:100%">${rulesSummary(S.settings)}</div>
     </div>`;
@@ -520,11 +552,11 @@ function tableRegions(){
   const cards = S.me ? S.me.cards : [];
   if (S.phase !== 'bank') {
     if (cards.length) {
-      mine = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Your cards</h3><span class="muted small">only you can see these</span></div>
-        <div class="hand">${cards.map((c,i) => cardHtml(c,'big', newCard && i===cards.length-1)).join('')}</div>
+      mine = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">${L('Your cards', 'הקלפים שלך')}</h3><span class="muted small">${L('only you can see these', 'רק את/ה רואה אותם')}</span></div>
+        <div class="hand ltr">${cards.map((c,i) => cardHtml(c,'big', newCard && i===cards.length-1)).join('')}</div>
         <div class="total">${totalText(cards)}</div></div>`;
     } else if (S.phase !== 'results') {
-      mine = `<div class="panel center muted">${m.note === 'joins next round' ? 'You joined mid-round — you\'ll be dealt in next round.' : 'You\'re not in this round.'}</div>`;
+      mine = `<div class="panel center muted">${m.note === 'joins next round' ? L('You joined mid-round — you\'ll be dealt in next round.', 'הצטרפת באמצע סיבוב — תקבל/י קלפים בסיבוב הבא.') : L('You\'re not in this round.', 'את/ה לא בסיבוב הזה.')}</div>`;
     }
   }
 
@@ -535,22 +567,22 @@ function resultsHtml(){
   const R = S.results;
   if (S.phase !== 'results' || !R) return '';
   const b = R.banker;
-  const bTxt = !b.played ? 'No open bets to play against' : b.natural ? 'Natural — beats everyone!' : b.bust ? 'Over 21 — open bets win!' : `Stands on ${b.best}`;
+  const bTxt = !b.played ? L('No open bets to play against', 'לא היו הימורים פתוחים') : b.natural ? L('Natural — beats everyone!', 'ניצחון מיידי — מנצח את כולם!') : b.bust ? L('Over 21 — open bets win!', 'מעל 21 — ההימורים הפתוחים מנצחים!') : L(`Stands on ${b.best}`, `עוצר על ${b.best}`);
   const d = n => `<span class="delta ${n>0?'pos':n<0?'neg':'zero'}">${n>0?'+':''}${n}</span>`;
   const outcome = l => ({
-    natural: 'Natural — paid at once', won21: 'Exactly 21 — paid at once', won: `Beat the banker with ${l.best}`,
-    lost: `${l.best} — banker wins`, bust: 'Over 21',
-  })[l.status] || (l.note ? cap1(l.note) : 'Sat out');
+    natural: L('Natural — paid at once', 'ניצחון מיידי — שולם מיד'), won21: L('Exactly 21 — paid at once', 'בדיוק 21 — שולם מיד'), won: L(`Beat the banker with ${l.best}`, `ניצח את הבנקאי עם ${l.best}`),
+    lost: L(`${l.best} — banker wins`, `${l.best} — הבנקאי מנצח`), bust: L('Over 21', 'מעל 21'),
+  })[l.status] || (l.note ? noteText(l.note) : L('Sat out', 'לא שיחק'));
   const lines = R.lines.map(l => `<div class="line">
-      <div class="who"><b>${esc(l.name)}${l.id===S.you?' <span class="muted">(you)</span>':''}</b><span class="muted small">${outcome(l)}</span></div>
-      <div class="minis" style="margin:0">${l.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(l.delta)}
+      <div class="who"><b>${esc(l.name)}${l.id===S.you?` <span class="muted">${L('(you)', '(את/ה)')}</span>`:''}</b><span class="muted small">${outcome(l)}</span></div>
+      <div class="minis ltr" style="margin:0">${l.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(l.delta)}
     </div>`).join('');
   return `<div class="panel results">
-      <h3>Round ${R.round} results</h3>
-      <div class="line"><div class="who"><b>${esc(b.name)} <span class="tag gold">banker</span></b><span class="muted small">${bTxt}</span></div>
-        <div class="minis" style="margin:0">${b.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(b.delta)}</div>
+      <h3>${L(`Round ${R.round} results`, `תוצאות סיבוב ${R.round}`)}</h3>
+      <div class="line"><div class="who"><b>${esc(b.name)} <span class="tag gold">${L('banker', 'בנקאי')}</span></b><span class="muted small">${bTxt}</span></div>
+        <div class="minis ltr" style="margin:0">${b.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(b.delta)}</div>
       ${lines}
-      ${R.bankEmpty ? '<div class="note">The bank is empty — the banker role passes to the next player on the right.</div>' : ''}
+      ${R.bankEmpty ? `<div class="note">${L('The bank is empty — the banker role passes to the next player on the right.', 'הבנק ריק — תפקיד הבנקאי עובר לשחקן הבא מימין.')}</div>` : ''}
     </div>`;
 }
 
@@ -558,12 +590,12 @@ function elvaroonHtml(card){
   const cards = S.me.cards;
   const keepTxt = totalText([...cards, card]).replace(/<[^>]+>/g,'');
   return `<div class="panel actions center">
-      <div class="turn-banner">Elvaroon!</div>
-      <p style="margin:0 0 12px">You're at 11 and drew another 11. You may reject it and take the next card instead.</p>
+      <div class="turn-banner">${L('Elvaroon!', 'אלווארון!')}</div>
+      <p style="margin:0 0 12px">${L("You're at 11 and drew another 11. You may reject it and take the next card instead.", 'יש לך 11 ושלפת עוד 11. אפשר לדחות אותו ולקחת את הקלף הבא במקומו.')}</p>
       <div class="hand" style="min-height:0;margin-bottom:12px">${cardHtml(card,'big',true)}</div>
       <div class="row">
-        <button class="btn alt" data-act="elv-keep">Keep it (${keepTxt})</button>
-        <button class="btn" data-act="elv-reject">Reject — take the next card</button>
+        <button class="btn alt" data-act="elv-keep">${L('Keep it', 'לשמור')} (${keepTxt})</button>
+        <button class="btn" data-act="elv-reject">${L('Reject — take the next card', 'לדחות — לקחת את הקלף הבא')}</button>
       </div>
     </div>`;
 }
@@ -576,21 +608,21 @@ function actionsHtml(){
   const wrap = inner => `<div class="panel actions">${inner}</div>`;
 
   if (S.phase === 'bank') {
-    if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…</p><div class="center">${skipBtn(banker)}</div>${hostBankerRow()}`) + rebuyBtnWrap();
-    if (m.chips < 1) return wrap(`<div class="turn-banner center">You're the banker</div><p class="center">You have no chips to put in the bank.</p><div class="row">${S.settings.topUp==='off'?'':`<button class="btn" data-act="${S.settings.topUp==='anytime'?'chipsModal':'rebuy'}">Take more chips</button>`}<button class="btn alt" data-act="closeBank">Pass the bank on</button></div>${hostBankerRow()}`);
+    if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">${L(`Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…`, `מחכים ש<b>${esc(banker?.name||'')}</b> יפתח את הבנק…`)}</p><div class="center">${skipBtn(banker)}</div>${hostBankerRow()}`) + rebuyBtnWrap();
+    if (m.chips < 1) return wrap(`<div class="turn-banner center">${L("You're the banker", 'הבנק אצלך')}</div><p class="center">${L('You have no chips to put in the bank.', "אין לך ז'יטונים לשים בבנק.")}</p><div class="row">${S.settings.topUp==='off'?'':`<button class="btn" data-act="${S.settings.topUp==='anytime'?'chipsModal':'rebuy'}">${L('Take more chips', "לקחת עוד ז'יטונים")}</button>`}<button class="btn alt" data-act="closeBank">${L('Pass the bank on', 'להעביר את הבנק הלאה')}</button></div>${hostBankerRow()}`);
     if (draft.bank == null || draft.bank > m.chips) draft.bank = Math.min(m.chips, S.settings.startChips);
     draft.bank = Math.max(1, draft.bank);
     return wrap(`<div class="center">
-        <div class="turn-banner">You're the banker!</div>
-        <p class="muted" style="margin:0">How many of your ${m.chips} chips go into the bank? Players can't bet more than the bank holds in total.</p>
+        <div class="turn-banner">${L("You're the banker!", 'הבנק אצלך!')}</div>
+        <p class="muted" style="margin:0">${L(`How many of your ${m.chips} chips go into the bank? Players can't bet more than the bank holds in total.`, `כמה מתוך ${m.chips} הז'יטונים שלך נכנסים לבנק? השחקנים לא יכולים להמר ביחד על יותר ממה שיש בבנק.`)}</p>
         <div class="stepper"><button class="btn alt" data-act="bank-" aria-label="less">−</button><div class="val">${draft.bank}</div><button class="btn alt" data-act="bank+" aria-label="more">+</button></div>
         <div class="quick">
           <button class="btn alt sm" data-act="bankset" data-v="${Math.max(1,Math.round(m.chips/4))}">¼</button>
           <button class="btn alt sm" data-act="bankset" data-v="${Math.max(1,Math.round(m.chips/2))}">½</button>
-          <button class="btn alt sm" data-act="bankset" data-v="${m.chips}">All ${m.chips}</button>
+          <button class="btn alt sm" data-act="bankset" data-v="${m.chips}">${L('All', 'הכול')} ${m.chips}</button>
         </div>
       </div>
-      <div class="row"><button class="btn" data-act="openBank">Open the bank & deal</button><button class="btn alt" data-act="closeBank">I don't want to bank</button></div>${hostBankerRow()}`);
+      <div class="row"><button class="btn" data-act="openBank">${L('Open the bank & deal', 'לפתוח את הבנק ולחלק')}</button><button class="btn alt" data-act="closeBank">${L("I don't want to bank", 'לא רוצה להיות בנקאי')}</button></div>${hostBankerRow()}`);
   }
 
   if (S.phase === 'play') {
@@ -602,38 +634,39 @@ function actionsHtml(){
       draft.bet = Math.min(capv, Math.max(min, draft.bet));
       const raising = cur > 0 && draft.bet > cur, lowering = cur > 0 && draft.bet < cur;
       const quick = cur
-        ? (min < cur ? `<button class="btn alt sm" data-act="betset" data-v="${min}">Lowest ${min}</button>` : '') +
-          `<button class="btn alt sm" data-act="betset" data-v="${cur}">Keep ${cur}</button>` +
-          (capv > cur ? `<button class="btn alt sm" data-act="betset" data-v="${capv}">Highest ${capv}</button>` : '')
-        : `<button class="btn alt sm" data-act="betset" data-v="1">Min 1</button>` +
+        ? (min < cur ? `<button class="btn alt sm" data-act="betset" data-v="${min}">${L('Lowest', 'הכי נמוך')} ${min}</button>` : '') +
+          `<button class="btn alt sm" data-act="betset" data-v="${cur}">${L('Keep', 'להשאיר')} ${cur}</button>` +
+          (capv > cur ? `<button class="btn alt sm" data-act="betset" data-v="${capv}">${L('Highest', 'הכי גבוה')} ${capv}</button>` : '')
+        : `<button class="btn alt sm" data-act="betset" data-v="1">${L('Min', 'מינימום')} 1</button>` +
           (capv >= 10 ? `<button class="btn alt sm" data-act="betadd" data-v="5">+5</button>` : '') +
-          `<button class="btn alt sm" data-act="betset" data-v="${capv}">Max ${capv}</button>`;
-      const changeTxt = (min === cur && capv === cur) ? 'You can only keep it for the next card.'
-        : `For the next card you can bet ${min === capv ? min : `${min}–${capv}`}.`;
+          `<button class="btn alt sm" data-act="betset" data-v="${capv}">${L('Max', 'מקסימום')} ${capv}</button>`;
+      const range = min === capv ? min : `<span class="ltr">${min}–${capv}</span>`;
+      const changeTxt = (min === cur && capv === cur) ? L('You can only keep it for the next card.', 'לקלף הבא אפשר רק להשאיר אותו.')
+        : L(`For the next card you can bet ${range}.`, `לקלף הבא אפשר להמר ${range}.`);
       return wrap(`<div class="center">
-          <div class="turn-banner">Your turn</div>
-          <p class="muted" style="margin:0">${cur ? `Your bet is <b style="color:var(--ink)">${cur}</b>. ${changeTxt} Or stand.` : 'Place your bet, then take a card or stand.'}</p>
+          <div class="turn-banner">${L('Your turn', 'תורך')}</div>
+          <p class="muted" style="margin:0">${cur ? L(`Your bet is <b style="color:var(--ink)">${cur}</b>. ${changeTxt} Or stand.`, `ההימור שלך: <b style="color:var(--ink)">${cur}</b>. ${changeTxt} או לעצור.`) : L('Place your bet, then take a card or stand.', 'מהמרים, ואז לוקחים קלף או עוצרים.')}</p>
           <div class="stepper"><button class="btn alt" data-act="bet-" aria-label="less" ${draft.bet<=min?'disabled':''}>−</button><div class="val">${draft.bet}</div><button class="btn alt" data-act="bet+" aria-label="more" ${draft.bet>=capv?'disabled':''}>+</button></div>
           <div class="quick">${quick}</div>
-          <p class="muted small" style="margin:0 0 12px">${cur ? rulesSummary(S.settings).split(' · ').slice(0,3).join(' · ') : `Most you can bet now: ${capv} (table max, your chips and what's left in the bank).`}</p>
+          <p class="muted small" style="margin:0 0 12px">${cur ? rulesSummary(S.settings).split(' · ').slice(0,3).join(' · ') : L(`Most you can bet now: ${capv} (table max, your chips and what's left in the bank).`, `הכי הרבה שאפשר להמר עכשיו: ${capv} (לפי מקסימום השולחן, הז'יטונים שלך ומה שנשאר בבנק).`)}</p>
         </div>
         <div class="row">
-          <button class="btn" data-act="card">${raising ? `Raise to ${draft.bet} & take a card` : lowering ? `Lower to ${draft.bet} & take a card` : cur ? 'Take a card' : `Bet ${draft.bet} & take a card`}</button>
-          <button class="btn alt" data-act="stand">${cur ? `Stand (bet ${cur})` : `Bet ${draft.bet} & stand`}</button>
+          <button class="btn" data-act="card">${raising ? L(`Raise to ${draft.bet} & take a card`, `להעלות ל-${draft.bet} ולקחת קלף`) : lowering ? L(`Lower to ${draft.bet} & take a card`, `להוריד ל-${draft.bet} ולקחת קלף`) : cur ? L('Take a card', 'לקחת קלף') : L(`Bet ${draft.bet} & take a card`, `להמר ${draft.bet} ולקחת קלף`)}</button>
+          <button class="btn alt" data-act="stand">${cur ? L(`Stand (bet ${cur})`, `לעצור (הימור ${cur})`) : L(`Bet ${draft.bet} & stand`, `להמר ${draft.bet} ולעצור`)}</button>
         </div>
-        ${cur ? '' : '<div class="center"><button class="link" data-act="pass">Sit out this round</button></div>'}`);
+        ${cur ? '' : `<div class="center"><button class="link" data-act="pass">${L('Sit out this round', 'לא לשחק בסיבוב הזה')}</button></div>`}`);
     }
-    return wrap(`<p class="center" style="margin:4px 0 10px">${turnP ? `<b>${esc(turnP.name)}</b> is playing…` : 'Dealing…'}</p><div class="center">${skipBtn(turnP)}</div>`) + rebuyBtnWrap();
+    return wrap(`<p class="center" style="margin:4px 0 10px">${turnP ? L(`<b>${esc(turnP.name)}</b> is playing…`, `<b>${esc(turnP.name)}</b> משחק…`) : L('Dealing…', 'מחלקים…')}</p><div class="center">${skipBtn(turnP)}</div>`) + rebuyBtnWrap();
   }
 
   if (S.phase === 'banker') {
     if (isBanker()) {
       if (S.me.pending != null) return elvaroonHtml(S.me.pending);
-      return wrap(`<div class="center"><div class="turn-banner">Your turn, banker</div>
-          <p class="muted" style="margin:0 0 12px">Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.</p></div>
-        <div class="row"><button class="btn" data-act="card">Take a card</button><button class="btn alt" data-act="stand">Stand</button></div>`);
+      return wrap(`<div class="center"><div class="turn-banner">${L('Your turn, banker', 'תורך, בנקאי')}</div>
+          <p class="muted" style="margin:0 0 12px">${L(`Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.`, `הימורים פתוחים: <b style="color:var(--ink)">${S.openBets}</b>. אפשר לקחת כמה קלפים שרוצים ולעצור מתי שרוצים. תיקו — הבנקאי מנצח.`)}</p></div>
+        <div class="row"><button class="btn" data-act="card">${L('Take a card', 'לקחת קלף')}</button><button class="btn alt" data-act="stand">${L('Stand', 'לעצור')}</button></div>`);
     }
-    return wrap(`<p class="center" style="margin:4px 0 10px"><b>${esc(banker?.name||'')}</b> (banker) is playing…</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
+    return wrap(`<p class="center" style="margin:4px 0 10px">${L(`<b>${esc(banker?.name||'')}</b> (banker) is playing…`, `<b>${esc(banker?.name||'')}</b> (הבנקאי) משחק…`)}</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
   }
 
   if (S.phase === 'results') {
@@ -641,11 +674,11 @@ function actionsHtml(){
     let inner;
     if (isBanker() || isHost()) {
       inner = `<div class="row">
-        <button class="btn" data-act="next">${empty ? 'Pass the bank & continue' : 'Deal the next round'}</button>
-        ${isBanker() && !empty ? '<button class="btn alt" data-act="closeBank">Close my bank & pass it on</button>' : ''}
+        <button class="btn" data-act="next">${empty ? L('Pass the bank & continue', 'להעביר את הבנק ולהמשיך') : L('Deal the next round', 'לחלק את הסיבוב הבא')}</button>
+        ${isBanker() && !empty ? `<button class="btn alt" data-act="closeBank">${L('Close my bank & pass it on', 'לסגור את הבנק שלי ולהעביר הלאה')}</button>` : ''}
       </div>`;
     } else {
-      inner = `<p class="center muted" style="margin:4px 0">Waiting for ${esc(banker?.name||'the banker')} to ${empty ? 'pass the bank' : 'deal the next round'}…</p>`;
+      inner = `<p class="center muted" style="margin:4px 0">${L(`Waiting for ${esc(banker?.name||'the banker')} to ${empty ? 'pass the bank' : 'deal the next round'}…`, `מחכים ש${esc(banker?.name||'הבנקאי')} ${empty ? 'יעביר את הבנק' : 'יחלק את הסיבוב הבא'}…`)}</p>`;
     }
     return wrap(inner + hostBankerRow()) + rebuyBtnWrap();
   }
@@ -654,11 +687,30 @@ function actionsHtml(){
 function rebuyBtnWrap(){ const r = rebuyBtn(); return r ? `<div style="margin:-4px 0 12px">${r}</div>` : ''; }
 
 function logHtml(){
-  const items = S.log.slice().reverse().map(l => `<div>${esc(l)}</div>`).join('');
-  return `<div class="panel"><h3>Table talk</h3><div class="logbox">${items}</div></div>`;
+  const items = (S.logs || S.log).slice().reverse().map(l => `<div>${esc(msg(l))}</div>`).join('');
+  return `<div class="panel"><h3>${L('Table talk', 'מה קורה בשולחן')}</h3><div class="logbox">${items}</div></div>`;
 }
 
 function rulesHtml(){
+  if (lang === 'he') return `<h2>איך משחקים</h2>
+    <ul>
+      <li><b>החפיסה:</b> 24 קלפים — שניים מכל מספר מ-1 עד 12. לקלפי ה-2 וה-11 יש מסגרת מיוחדת.</li>
+      <li><b>המטרה:</b> להגיע קרוב יותר ל-21 מהבנקאי, בלי לעבור את 21.</li>
+      <li><b>הבנקאי</b> שם ז'יטונים בבנק. כל השאר משחקים מול הבנק, אחד אחרי השני, החל מהשחקן שמימין לבנקאי.</li>
+      <li><b>כל הקלפים סודיים.</b> כל אחד מתחיל עם קלף אחד שרק הוא רואה, וכל קלף אחר כך מחולק באותה צורה.</li>
+      <li><b>התור שלך:</b> מהמרים. לפני כל קלף חדש אפשר להשאיר את ההימור או לשנות אותו, לפי חוקי השולחן. אפשר לעצור מתי שרוצים.</li>
+      <li><b>חוקי השולחן:</b> המארח קובע את ההימור המקסימלי, בכמה אפשר להעלות או להוריד לכל קלף, ואם מותר לקחת עוד ז'יטונים. החוקים מופיעים בראש השולחן.</li>
+      <li><b>גבול הבנק:</b> כל ההימורים בשולחן ביחד לא יכולים להיות יותר ממה שיש בבנק.</li>
+      <li><b>מעל 21</b> — מפסידים את ההימור מיד. <b>בדיוק 21</b> — מקבלים תשלום מיד.</li>
+      <li><b>12</b> נחשב 12, 10 או 9 — המשחק בוחר את מה שהכי טוב לך.</li>
+      <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך ממוסגרים (2 ו-11), או שני קלפי 12 — ניצחת מיד.</li>
+      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו.</li>
+      <li><b>הבנקאי משחק אחרון</b> ויכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
+      <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
+      <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
+      <li>צריך עוד ז'יטונים? אם המארח מאפשר, לוקחים עוד — אלה ז'יטונים למשחק בלבד.</li>
+    </ul>
+    <button class="btn full" data-act="closeModal">הבנתי</button>`;
   return `<h2>How to play</h2>
     <ul>
       <li><b>The deck:</b> 24 cards — two each of 1 to 12. The 2s and 11s have a fancy frame.</li>
@@ -693,7 +745,7 @@ function render(){
     screen = want;
     for (const k in regions) delete regions[k];
     if (want === 'home') app.innerHTML = homeHtml();
-    else if (want === 'loading') app.innerHTML = `<div class="wrap"><div class="hero"><h1>Kvitlech</h1><p style="margin-top:14px">Connecting to table ${esc(code)}…</p></div></div>`;
+    else if (want === 'loading') app.innerHTML = `<div class="wrap"><div class="hero"><h1>${L('Kvitlech', 'קוויטלעך')}</h1><p style="margin-top:14px">${L(`Connecting to table ${esc(code)}…`, `מתחברים לשולחן ${esc(code)}…`)}</p></div></div>`;
     else app.innerHTML = `<div class="wrap"><div id="r-top"></div><div id="r-a"></div><div id="r-b"></div><div id="r-c"></div><div id="r-d"></div><div id="r-e"></div></div>`;
   }
   if (screen === 'game') {
@@ -707,12 +759,12 @@ function render(){
 async function enter(kind){
   const nameEl = document.getElementById('name');
   const name = (nameEl?.value || '').trim();
-  if (!name) { toast('Please enter your name.'); nameEl?.focus(); return; }
+  if (!name) { toast(L('Please enter your name.', 'נא להזין שם.')); nameEl?.focus(); return; }
   store.set('kv_name', name);
   let room = code;
   if (kind === 'join' && !room) {
     room = (document.getElementById('code')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
-    if (!room) { toast('Type the table code your friend sent you.'); return; }
+    if (!room) { toast(L('Type the table code your friend sent you.', 'נא להקליד את קוד השולחן שקיבלת.')); return; }
   }
   if (busy) return; busy = true;
   try {
@@ -727,12 +779,12 @@ async function enter(kind){
 }
 async function share(){
   const link = location.origin + '/?room=' + S.code;
-  const text = `Join my Kvitlech table! Code: ${S.code}`;
-  if (navigator.share) { try { await navigator.share({ title: 'Kvitlech', text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(link); toast('Invite link copied — paste it to your friends.', true); }
+  const text = L(`Join my Kvitlech table! Code: ${S.code}`, `בואו לשחק איתי קוויטלעך! קוד: ${S.code}`);
+  if (navigator.share) { try { await navigator.share({ title: L('Kvitlech', 'קוויטלעך'), text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(link); toast(L('Invite link copied — paste it to your friends.', 'קישור ההזמנה הועתק — הדביקו אותו לחברים.'), true); }
   catch {
     const ta = document.createElement('textarea'); ta.value = link; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('Invite link copied — paste it to your friends.', true); } catch { toast(link, true); }
+    try { document.execCommand('copy'); toast(L('Invite link copied — paste it to your friends.', 'קישור ההזמנה הועתק — הדביקו אותו לחברים.'), true); } catch { toast(link, true); }
     ta.remove();
   }
 }
@@ -748,17 +800,18 @@ document.addEventListener('click', e => {
     case 'join': return enter('join');
     case 'newtable': code = ''; history.replaceState(null, '', '/'); screen = ''; return render();
     case 'rules': return openModal(rulesHtml());
+    case 'lang': return setLang(lang === 'he' ? 'en' : 'he');
     case 'install': return install();
     case 'closeModal': return closeModal();
     case 'settingsModal': return openModal(settingsModalHtml());
     case 'chipsModal': return openModal(chipsModalHtml());
     case 'tkset': document.getElementById('tk-amt').value = v; return;
-    case 'takeChips': return act('chips', { amount: Number(document.getElementById('tk-amt').value) }).then(ok => { if (ok) { closeModal(); toast('Chips added.', true); } });
+    case 'takeChips': return act('chips', { amount: Number(document.getElementById('tk-amt').value) }).then(ok => { if (ok) { closeModal(); toast(L('Chips added.', "הז'יטונים נוספו."), true); } });
     case 'saveSettings': {
       const val = id => document.getElementById(id)?.value;
       const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), topUp: val('st-topup') };
       if (document.getElementById('st-start')) body.startChips = val('st-start');
-      return act('settings', body).then(ok => { if (ok) { closeModal(); toast('Table rules saved.', true); } });
+      return act('settings', body).then(ok => { if (ok) { closeModal(); toast(L('Table rules saved.', 'חוקי השולחן נשמרו.'), true); } });
     }
     case 'setBanker': return act('setBanker', { target: draft.newBanker });
     case 'share': return share();

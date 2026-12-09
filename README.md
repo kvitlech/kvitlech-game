@@ -54,6 +54,11 @@ Edit or re-upload a file on GitHub (open the file and click the pencil, or **Add
 
 Choices I made where the rules didn't say: even-money payouts, the banker also wins with a natural (and then beats every open bet), and up to 8 players per table. If someone disconnects on their turn, the others can skip them after 20 seconds. The host can always skip.
 
+## Hebrew or English
+
+Every player picks their own language with the עברית / English button (on the home page and at the top of the table).
+Players at the same table can use different languages. Hebrew text for server messages is in `messages-he.js`.
+
 ## Install it like an app (free)
 
 The game can be added to a phone or computer home screen and opens full screen like a normal app.
