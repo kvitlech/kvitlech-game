@@ -307,6 +307,7 @@ function rulesSummary(s){
     s.maxBet ? L(`Max bet ${s.maxBet}`, `הימור מקסימלי ${s.maxBet}`) : L('No max bet', 'בלי הגבלת הימור'),
     s.raiseMode === 'none' ? L('No raising', 'בלי העלאה') : s.raiseMode === 'limit' ? L(`Raise up to ${s.raiseStep} per card`, `העלאה עד ${s.raiseStep} לכל קלף`) : L('Raise any amount', 'העלאה בכל סכום'),
     s.lowerMode === 'none' ? L('No lowering', 'בלי הורדה') : s.lowerMode === 'limit' ? L(`Lower up to ${s.lowerStep} per card`, `הורדה עד ${s.lowerStep} לכל קלף`) : L('Lower any amount', 'הורדה בכל סכום'),
+    ...(s.elvaroon === false ? [L('No Elvaroon', 'בלי אלווארון')] : []),
     ...(s.turnSecs ? [L(`${s.turnSecs}s per turn`, `${s.turnSecs} שניות לתור`)] : []),
   ].join(' · ');
 }
@@ -472,7 +473,7 @@ function hostBankerRow(){
     <button class="btn alt sm" data-act="setBanker">${L('the banker', 'לבנקאי')}</button></div>`;
 }
 // Rule sets the host saved on this device.
-const RULE_FIELDS = ['st-start', 'st-max', 'st-raise', 'st-raise-step', 'st-lower', 'st-lower-step', 'st-timer'];
+const RULE_FIELDS = ['st-start', 'st-max', 'st-raise', 'st-raise-step', 'st-lower', 'st-lower-step', 'st-elv', 'st-timer'];
 function savedRules(){ try { return JSON.parse(store.get('kv_rules') || '{}'); } catch { return {}; } }
 function savedRulesHtml(){
   const saved = savedRules(), names = Object.keys(saved);
@@ -501,6 +502,9 @@ function settingsModalHtml(){
       <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,no)}${opt('limit',s.lowerMode,lim)}${opt('any',s.lowerMode,any)}</select>
       <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>${upTo} <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> ${chips}</span></div>
       <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
+    <div class="field"><label for="st-elv">${L('Elvaroon', 'אלווארון')}</label>
+      <select id="st-elv">${opt('on', s.elvaroon === false ? 'off' : 'on', L('On — at 11, a player may reject a drawn 11', 'פעיל — עם 11 אפשר לדחות 11 שנשלף'))}${opt('off', s.elvaroon === false ? 'off' : 'on', L('Off — every card is kept', 'כבוי — כל קלף נשאר'))}</select>
+      <small>${L('When on, the game asks the player each time; nothing happens on its own.', 'כשהוא פעיל, המשחק שואל את השחקן בכל פעם — שום דבר לא קורה לבד.')}</small></div>
     <div class="field"><label for="st-timer">${L('Turn timer', 'טיימר לתור')}</label>
       <select id="st-timer">${[0,30,45,60,90,120].map(t => `<option value="${t}" ${t===(s.turnSecs||0)?'selected':''}>${t ? L(`${t} seconds`, `${t} שניות`) : L('Off', 'כבוי')}</option>`).join('')}</select>
       <small>${L("When time runs out, the player stands (or sits out if they haven't bet yet). A banker who doesn't open the bank passes it on.", 'כשהזמן נגמר, השחקן עוצר (או לא משחק, אם עוד לא הימר). בנקאי שלא פותח את הבנק מעביר אותו הלאה.')}</small></div>
@@ -605,7 +609,6 @@ function openPresence(){
     openModal(`<h2>${L('You are invited!', 'הוזמנת!')}</h2>
       <p>${L(`<b>${esc(d.from)}</b> invites you to play at table <b class="ltr">${esc(d.room)}</b>.`, `<b>${esc(d.from)}</b> מזמין אותך לשחק בשולחן <b class="ltr">${esc(d.room)}</b>.`)}</p>
       <div class="row"><button class="btn" data-act="acceptInvite" data-room="${esc(d.room)}">${L('Join', 'להצטרף')}</button><button class="btn alt" data-act="closeModal">${L('Not now', 'לא עכשיו')}</button></div>`);
-    if (navigator.vibrate) try { navigator.vibrate([120, 60, 120]); } catch {}
   });
 }
 async function acceptInvite(room){
@@ -890,7 +893,10 @@ function actionsHtml(){
           <p class="muted" style="margin:0 0 12px">${L(`Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.`, `הימורים פתוחים: <b style="color:var(--ink)">${S.openBets}</b>. אפשר לקחת כמה קלפים שרוצים ולעצור מתי שרוצים. תיקו — הבנקאי מנצח.`)}</p></div>
         <div class="row"><button class="btn" data-act="card">${L('Take a card', 'לקחת קלף')}</button><button class="btn alt" data-act="stand">${L('Stand', 'לעצור')}</button></div>`);
     }
-    return wrap(`<p class="center" style="margin:4px 0 10px">${L(`<b>${esc(banker?.name||'')}</b> (banker) is playing…`, `<b>${esc(banker?.name||'')}</b> (הבנקאי) משחק…`)}</p><div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
+    const bc = banker?.cards || [];
+    const shown = bc.length > 1 ? `<div class="hand ltr" style="min-height:0;margin:0 0 6px">${bc.map((c, i) => cardHtml(c, '', newMinis[banker.id] && i >= bc.length - newMinis[banker.id])).join('')}</div>
+      <p class="center muted small" style="margin:0 0 8px">${L(`Showing ${bc.slice(1).join(' + ')} + a secret card`, `גלוי: ${bc.slice(1).join(' + ')} + קלף סודי`)}</p>` : '';
+    return wrap(`<p class="center" style="margin:4px 0 10px">${L(`<b>${esc(banker?.name||'')}</b> (banker) is playing…`, `<b>${esc(banker?.name||'')}</b> (הבנקאי) משחק…`)}</p>${shown}<div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
   }
 
   if (S.phase === 'results') {
@@ -928,8 +934,8 @@ function rulesHtml(){
       <li><b>מעל 21</b> — מפסידים את ההימור מיד. <b>בדיוק 21</b> — מקבלים תשלום מיד.</li>
       <li><b>12</b> נחשב 12, 10 או 9 — המשחק בוחר את מה שהכי טוב לך.</li>
       <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך ממוסגרים (2 ו-11), או שני קלפי 12 — ניצחת מיד.</li>
-      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו.</li>
-      <li><b>הבנקאי משחק אחרון</b> ויכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
+      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו. המארח יכול לכבות את החוק הזה.</li>
+      <li><b>הבנקאי משחק אחרון.</b> הקלף הראשון של הבנקאי סודי, אבל כל קלף שהוא לוקח אחריו גלוי לכולם. הבנקאי יכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
       <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
       <li><b>טיימר לתור:</b> אם המארח מפעיל אותו, שחקן שנגמר לו הזמן עוצר (או לא משחק, אם עוד לא הימר).</li>
@@ -948,8 +954,8 @@ function rulesHtml(){
       <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
       <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
       <li><b>Natural:</b> if your first two cards are both framed (2s and 11s), or two 12s, you win at once.</li>
-      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead.</li>
-      <li><b>The banker plays last</b> and can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
+      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead. The host can turn this rule off.</li>
+      <li><b>The banker plays last.</b> The banker's first card stays secret, but every card the banker takes after it is shown to everyone. The banker can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
       <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>
       <li><b>Turn timer:</b> if the host turns it on, a player whose time runs out stands (or sits out if they haven't bet yet).</li>
@@ -1095,7 +1101,7 @@ document.addEventListener('click', e => {
     }
     case 'saveSettings': {
       const val = id => document.getElementById(id)?.value;
-      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), turnSecs: val('st-timer') };
+      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), turnSecs: val('st-timer'), elvaroon: val('st-elv') };
       if (document.getElementById('st-start')) body.startChips = val('st-start');
       return act('settings', body).then(ok => { if (ok) { closeModal(); toast(L('Table rules saved.', 'חוקי השולחן נשמרו.'), true); } });
     }

@@ -89,6 +89,7 @@ function createRoom() {
       raiseMode: 'any', raiseStep: 2,        // 'any' | 'limit' | 'none'
       lowerMode: 'none', lowerStep: 1,       // 'none' | 'any' | 'limit'
       turnSecs: 0,                           // turn timer in seconds, 0 = off
+      elvaroon: true,                        // may a player at 11 reject a drawn 11?
     },
     chat: [], chatSeq: 0, summaryShown: 0, deadline: 0, timerKey: null,
     clients: new Set(), lastActive: Date.now(),
@@ -246,7 +247,7 @@ function drawCard(room) {
 }
 // Elvaroon: at 11, a drawn 11 may be rejected for the next card.
 function elvaroonOffer(room, hand, c) {
-  return c === 11 && totals(hand).includes(11) && !isNatural([...hand, c]) &&
+  return room.settings.elvaroon !== false && c === 11 && totals(hand).includes(11) && !isNatural([...hand, c]) &&
     (room.deck.length > 0 || room.discard.length > 0);
 }
 
@@ -495,6 +496,7 @@ function changeSettings(room, actor, body) {
   if (body.raiseMode != null) { if (!['any', 'limit', 'none'].includes(body.raiseMode)) fail(T`Bad raising rule.`); s.raiseMode = body.raiseMode; }
   if (s.raiseMode === 'limit' && body.raiseStep != null) s.raiseStep = num(body.raiseStep, 1, 100000, T`The raise limit must be at least 1 chip.`);
   if (body.lowerMode != null) { if (!['none', 'any', 'limit'].includes(body.lowerMode)) fail(T`Bad lowering rule.`); s.lowerMode = body.lowerMode; }
+  if (body.elvaroon != null) s.elvaroon = body.elvaroon === true || body.elvaroon === 'on';
   if (body.turnSecs != null) { const t = toInt(body.turnSecs); if (![0, 30, 45, 60, 90, 120].includes(t)) fail(T`Bad timer setting.`); s.turnSecs = t; }
   if (s.lowerMode === 'limit' && body.lowerStep != null) s.lowerStep = num(body.lowerStep, 1, 100000, T`The lowering limit must be at least 1 chip.`);
   const chipsChanged = s.startChips !== room.settings.startChips;
@@ -588,7 +590,8 @@ function view(room, pid) {
       status: p.status, note: p.note, bet: p.bet, paid: p.paid, taken: p.taken,
       cardCount: p.hand.length,
       // Cards are secret: you see your own; others' only once their hand is settled or the round ends.
-      cards: p.id === pid || reveal || SETTLED.has(p.status) ? p.hand : null,
+      cards: p.id === pid || reveal || SETTLED.has(p.status) ? p.hand
+        : p.id === room.bankerId ? p.hand.map((c, i) => (i === 0 ? null : c)) : null,
     })),
   };
   if (me) {
