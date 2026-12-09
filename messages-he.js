@@ -89,4 +89,12 @@ module.exports = {
   'Unknown action.': 'פעולה לא מוכרת.',
   'No table with that code. Check the code, or ask for a new link.': 'אין שולחן עם הקוד הזה. כדאי לבדוק את הקוד או לבקש קישור חדש.',
   'You are no longer at this table.': 'כבר יצאת מהשולחן הזה.',
+  '{} ran out of time.': 'נגמר הזמן של {0}.',
+  'Bad timer setting.': 'הגדרת טיימר לא תקינה.',
+  'Write a message.': 'נא לכתוב הודעה.',
+  'Slow down a little.': 'רגע, לאט יותר.',
+  'Only the host can share the summary.': 'רק המארח יכול לשתף את הסיכום.',
+  'The host shared the evening summary.': 'המארח שיתף את סיכום הערב.',
+  'Pick a friend to invite.': 'נא לבחור חבר להזמנה.',
+  'You already invited them — wait a few seconds.': 'כבר שלחת הזמנה — חכו כמה שניות.',
 };

@@ -88,7 +88,9 @@ function createRoom() {
       startChips: 100, maxBet: 0,            // maxBet 0 = no limit
       raiseMode: 'any', raiseStep: 2,        // 'any' | 'limit' | 'none'
       lowerMode: 'none', lowerStep: 1,       // 'none' | 'any' | 'limit'
+      turnSecs: 0,                           // turn timer in seconds, 0 = off
     },
+    chat: [], chatSeq: 0, summaryShown: 0, deadline: 0, timerKey: null,
     clients: new Set(), lastActive: Date.now(),
   };
   rooms.set(room.code, room);
@@ -136,13 +138,16 @@ function cleanName(room, raw) {
   }
   return name;
 }
-function addPlayer(room, rawName) {
+const cleanUid = (u) => (/^[a-f0-9]{16,40}$/.test(String(u || '')) ? String(u) : '');
+function addPlayer(room, rawName, uid) {
   if (room.players.length >= MAX_PLAYERS) fail(T`This table is full (${MAX_PLAYERS} players).`);
   const p = {
     id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'),
     name: cleanName(room, rawName), chips: room.settings.startChips, taken: 0, custom: false,
     conns: 0, offlineSince: Date.now(), hand: [], bet: 0, paid: 0, roundStart: 0,
     status: 'out', note: room.phase === 'lobby' ? '' : 'joins next round',
+    uid: cleanUid(uid), base: room.settings.startChips, lastChat: 0, invites: {},
+    stats: { rounds: 0, wins: 0, losses: 0, best: 0, worst: 0, bankerRounds: 0 },
   };
   room.players.push(p);
   if (!room.hostId) room.hostId = p.id;
@@ -383,6 +388,14 @@ function finishRound(room) {
     })),
     bankEmpty: room.bank <= 0,
   };
+  // Evening summary: count each hand played and the best / worst round.
+  const rec = (pl, d) => { const st = pl.stats; st.best = Math.max(st.best, d); st.worst = Math.min(st.worst, d); if (d > 0) st.wins++; else if (d < 0) st.losses++; };
+  for (const l of room.results.lines) {
+    const pl = getPlayer(room, l.id);
+    if (!pl || !l.cards.length) continue;
+    pl.stats.rounds++; rec(pl, l.delta);
+  }
+  if (room.results.lines.some((l) => l.cards.length)) { b.stats.bankerRounds++; rec(b, room.results.banker.delta); }
   room.phase = 'results';
   if (room.bank <= 0) log(room, T`The bank is empty!`);
 }
@@ -433,7 +446,7 @@ function setChips(room, actor, map) {
   }
   for (const [p, n] of changes) {
     const was = p.chips;
-    p.chips = n; p.custom = true;
+    p.chips = n; p.custom = true; p.base += n - was;
     log(room, T`The host set ${p.name}'s chips to ${n} (was ${was}).`);
   }
 }
@@ -482,12 +495,53 @@ function changeSettings(room, actor, body) {
   if (body.raiseMode != null) { if (!['any', 'limit', 'none'].includes(body.raiseMode)) fail(T`Bad raising rule.`); s.raiseMode = body.raiseMode; }
   if (s.raiseMode === 'limit' && body.raiseStep != null) s.raiseStep = num(body.raiseStep, 1, 100000, T`The raise limit must be at least 1 chip.`);
   if (body.lowerMode != null) { if (!['none', 'any', 'limit'].includes(body.lowerMode)) fail(T`Bad lowering rule.`); s.lowerMode = body.lowerMode; }
+  if (body.turnSecs != null) { const t = toInt(body.turnSecs); if (![0, 30, 45, 60, 90, 120].includes(t)) fail(T`Bad timer setting.`); s.turnSecs = t; }
   if (s.lowerMode === 'limit' && body.lowerStep != null) s.lowerStep = num(body.lowerStep, 1, 100000, T`The lowering limit must be at least 1 chip.`);
   const chipsChanged = s.startChips !== room.settings.startChips;
   room.settings = s;
   // Players the host gave their own amount keep it.
-  if (room.phase === 'lobby' && chipsChanged) for (const p of room.players) if (!p.custom) p.chips = s.startChips;
+  if (room.phase === 'lobby' && chipsChanged) for (const p of room.players) if (!p.custom) { p.chips = s.startChips; p.base = s.startChips; }
   log(room, T`The host updated the table rules.`);
+}
+
+function chat(room, p, textIn) {
+  const text = String(textIn || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
+  if (!text) fail(T`Write a message.`);
+  const now = Date.now();
+  if (now - p.lastChat < 700) fail(T`Slow down a little.`);
+  p.lastChat = now;
+  room.chat.push({ id: ++room.chatSeq, pid: p.id, name: p.name, text, t: now });
+  if (room.chat.length > 40) room.chat.shift();
+}
+function showSummary(room, actor) {
+  if (actor.id !== room.hostId) fail(T`Only the host can share the summary.`);
+  room.summaryShown++;
+  log(room, T`The host shared the evening summary.`);
+}
+// ---- turn timer: whoever must act gets turnSecs; when time runs out the game acts for them
+function turnKey(room) {
+  if (!room.settings.turnSecs) return null;
+  const id = room.phase === 'bank' ? room.bankerId : (room.phase === 'play' || room.phase === 'banker') ? room.turnId : null;
+  const p = id && getPlayer(room, id);
+  return p ? `${room.phase}|${id}|${room.round}|${p.hand.length}|${room.pending ? 1 : 0}` : null;
+}
+function armTimer(room) {
+  const k = turnKey(room);
+  if (k !== room.timerKey) { room.timerKey = k; room.deadline = k ? Date.now() + room.settings.turnSecs * 1000 : 0; }
+}
+function timeUp(room) {
+  if (room.phase === 'bank') {
+    const b = bankerOf(room);
+    if (b) passBanker(room, T`${b.name} ran out of time.`);
+    return;
+  }
+  const p = getPlayer(room, room.turnId);
+  if (!p) return;
+  log(room, T`${p.name} ran out of time.`);
+  if (room.pending) return elvaroon(room, p, false);
+  if (room.phase === 'banker') return bankerStand(room, p);
+  if (p.bet > 0) return playerStand(room, p);
+  return playerPass(room, p);
 }
 
 function act(room, p, body) {
@@ -503,6 +557,8 @@ function act(room, p, body) {
     case 'next': return nextRound(room, p);
     case 'closeBank': return closeBank(room, p);
     case 'setChips': return setChips(room, p, body.chips);
+    case 'chat': return chat(room, p, body.text);
+    case 'showSummary': return showSummary(room, p);
     case 'skip': return skip(room, p);
     case 'remove': return removePlayer(room, p, body.target);
     default: fail(T`Unknown action.`);
@@ -520,8 +576,14 @@ function view(room, pid) {
     bank: room.bank, turnId: room.turnId, round: room.round, deck: room.deck.length,
     openBets: openBets(room, null), settings: room.settings, results: room.results,
     log: room.log.slice(-14).map((m) => m.en), logs: room.log.slice(-14),
+    chat: room.chat.slice(-30), now, summaryShown: room.summaryShown,
+    timeLeft: room.deadline ? Math.max(0, room.deadline - now) : 0,
+    summary: room.players.map((p) => ({
+      id: p.id, name: p.name, ...p.stats,
+      net: p.chips + (OPEN.has(p.status) ? p.bet : 0) + (p.id === room.bankerId ? room.bank : 0) - p.base,
+    })),
     players: room.players.map((p) => ({
-      id: p.id, name: p.name, chips: p.chips, online: p.conns > 0,
+      id: p.id, uid: p.uid, name: p.name, chips: p.chips, online: p.conns > 0,
       offlineFor: p.conns > 0 ? 0 : now - p.offlineSince,
       status: p.status, note: p.note, bet: p.bet, paid: p.paid, taken: p.taken,
       cardCount: p.hand.length,
@@ -544,6 +606,7 @@ function send(client, data) {
   try { client.res.write(`data: ${JSON.stringify(data)}\n\n`); } catch {}
 }
 function broadcast(room) {
+  armTimer(room);
   for (const c of room.clients) {
     if (getPlayer(room, c.pid)) send(c, view(room, c.pid));
   }
@@ -573,6 +636,18 @@ function openStream(req, res, url) {
     }
   });
 }
+// Who has the game open right now (by device id), so friends can be invited.
+const presence = new Map(); // uid -> { res: Set }
+function openPresence(req, res, url) {
+  const uid = cleanUid(url.searchParams.get('uid'));
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  if (!uid) { res.end(); return; }
+  res.write('retry: 4000\n\n');
+  let entry = presence.get(uid);
+  if (!entry) { entry = { res: new Set() }; presence.set(uid, entry); }
+  entry.res.add(res);
+  req.on('close', () => { entry.res.delete(res); if (!entry.res.size && presence.get(uid) === entry) presence.delete(uid); });
+}
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
@@ -596,16 +671,32 @@ async function handleApi(req, res, name) {
     if (name === 'create') {
       if (!String(body.name || '').trim()) fail(T`Please enter your name.`);
       const room = createRoom();
-      const p = addPlayer(room, body.name);
+      const p = addPlayer(room, body.name, body.uid);
       return json(res, 200, { room: room.code, token: p.token });
+    }
+    if (name === 'online') {
+      const uids = Array.isArray(body.uids) ? body.uids.slice(0, 100).map(String) : [];
+      return json(res, 200, { online: uids.filter((u) => presence.has(u)) });
     }
     const room = rooms.get(String(body.room || '').toUpperCase().trim());
     if (!room) fail(T`No table with that code. Check the code, or ask for a new link.`);
     room.lastActive = Date.now();
     if (name === 'join') {
-      const p = addPlayer(room, body.name);
+      const p = addPlayer(room, body.name, body.uid);
       broadcast(room);
       return json(res, 200, { room: room.code, token: p.token });
+    }
+    if (name === 'invite') {
+      const p = room.players.find((x) => x.token === body.token);
+      if (!p) fail(T`You are no longer at this table.`);
+      const to = cleanUid(body.to);
+      if (!to) fail(T`Pick a friend to invite.`);
+      const now = Date.now();
+      if (now - (p.invites[to] || 0) < 5000) fail(T`You already invited them — wait a few seconds.`);
+      p.invites[to] = now;
+      const conns = presence.get(to);
+      if (conns) for (const r of conns.res) { try { r.write(`event: invite\ndata: ${JSON.stringify({ room: room.code, from: p.name })}\n\n`); } catch {} }
+      return json(res, 200, { online: !!conns });
     }
     if (name === 'act') {
       const p = room.players.find((x) => x.token === body.token);
@@ -641,6 +732,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   Promise.resolve().then(() => {
     if (req.method === 'GET' && url.pathname === '/events') return openStream(req, res, url);
+    if (req.method === 'GET' && url.pathname === '/presence') return openPresence(req, res, url);
     if (req.method === 'GET' && url.pathname === '/ping') return json(res, 200, { ok: true });
     if (req.method === 'POST' && url.pathname.startsWith('/api/')) return handleApi(req, res, url.pathname.slice(5));
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, url.pathname);
@@ -654,7 +746,19 @@ const server = http.createServer((req, res) => {
 // Keep live connections open through proxies, and tidy up abandoned tables.
 setInterval(() => {
   for (const room of rooms.values()) for (const c of room.clients) { try { c.res.write(': ping\n\n'); } catch {} }
+  for (const e of presence.values()) for (const r of e.res) { try { r.write(': ping\n\n'); } catch {} }
 }, 20000).unref();
+// Turn timer: act for anyone whose time is up.
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    if (!room.deadline || now < room.deadline) continue;
+    room.deadline = 0;
+    try { timeUp(room); } catch (e) { if (!(e instanceof GameError)) console.error(e); }
+    room.timerKey = null;
+    if (rooms.has(room.code)) broadcast(room);
+  }
+}, 1000).unref();
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
@@ -665,4 +769,4 @@ setInterval(() => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Kvitlech is running on http://localhost:${PORT}`));
 }
-module.exports = { server, rooms, totals, best, isNatural, betRange };
+module.exports = { server, rooms, totals, best, isNatural, betRange, presence };

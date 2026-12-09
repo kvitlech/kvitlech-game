@@ -59,6 +59,15 @@ Choices I made where the rules didn't say: even-money payouts, the banker also w
 Every player picks their own language with the עברית / English button (on the home page and at the top of the table).
 Players at the same table can use different languages. Hebrew text for server messages is in `messages-he.js`.
 
+## Extras
+
+- **Evening summary (📊):** everyone's win or loss since they sat down, hands played and best round. The host can show it to everyone.
+- **Turn timer:** the host can give each turn 30–120 seconds. When time runs out the game stands for the player (or sits them out if they haven't bet), and a banker who doesn't open the bank passes it on.
+- **Chat:** messages and quick emoji for the table; the latest message also shows on the player's seat.
+- **Friends:** each phone keeps a hidden ID with your name. Everyone you play with is remembered on your phone; from "Invite friends" you can send an invite that pops up on their screen if they have the game open, or a WhatsApp link if not.
+- **Saved rules:** the host can save rule sets by name on their own device and load them at any table.
+- **Style (🎨):** each player picks a table color and card style on their own device.
+
 ## Install it like an app (free)
 
 The game can be added to a phone or computer home screen and opens full screen like a normal app.

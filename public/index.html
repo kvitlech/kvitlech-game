@@ -20,7 +20,7 @@
   :root{
     --bg1:#1f3150; --bg2:#121a2b; --bg3:#0b1120;
     --ink:#efe7d6; --muted:#a9b2c4; --line:rgba(255,255,255,.12); --glass:rgba(255,255,255,.055);
-    --gold:#d9ab42; --gold-d:#b8862a; --paper:#f6eedb; --paper-ink:#2a1d12;
+    --gold:#d9ab42; --gold-d:#b8862a; --paper:#f6eedb; --paper-ink:#2a1d12; --frame:#f9ecca; --back:#7a2131;
     --win:#4fb37f; --lose:#e06b5f; --serif:'Frank Ruhl Libre',Georgia,'Times New Roman',serif;
     --sans:Inter,Rubik,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   }
@@ -75,10 +75,10 @@
     font:900 36px var(--serif);box-shadow:0 3px 0 #cdbf9f,0 8px 16px rgba(0,0,0,.35);user-select:none}
   .card b{position:relative;z-index:1}
   .card .sub{position:absolute;bottom:16px;left:0;right:0;text-align:center;font:600 9px var(--sans);color:#8b7350;letter-spacing:.3px}
-  .card.framed{background:#f9ecca}
+  .card.framed{background:var(--frame)}
   .card.framed::before{content:'';position:absolute;inset:6px;border:2px solid var(--gold-d);border-radius:5px;
-    box-shadow:inset 0 0 0 2px #f9ecca,inset 0 0 0 3.5px var(--gold-d)}
-  .card.back{background:#7a2131;border:3px solid var(--paper);
+    box-shadow:inset 0 0 0 2px var(--frame),inset 0 0 0 3.5px var(--gold-d)}
+  .card.back{background:var(--back);border:3px solid var(--paper);
     background-image:repeating-linear-gradient(45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px),repeating-linear-gradient(-45deg,rgba(255,214,140,.2) 0 3px,transparent 3px 9px)}
   .card.big{width:86px;height:126px;font-size:50px;border-radius:11px}
   .card.big .sub{font-size:10px;bottom:22px}
@@ -86,8 +86,53 @@
   .card.mini .sub{display:none}
   .card.mini.framed::before{inset:2px;border-width:1px;border-radius:3px;box-shadow:none}
   .card.mini.back{border-width:2px}
-  .card.new{animation:deal .45s cubic-bezier(.2,.8,.3,1.2)}
-  @keyframes deal{from{transform:translateY(-40px) rotate(-8deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+  .card.new{animation:deal .6s cubic-bezier(.2,.8,.3,1.15) both}
+  @keyframes deal{0%{transform:translate(0,-90px) rotate(-14deg) rotateY(90deg) scale(.7);opacity:0}
+    55%{transform:translate(0,6px) rotate(2deg) rotateY(0) scale(1.03);opacity:1}100%{transform:none;opacity:1}}
+  .card.mini.new{animation:minideal .45s cubic-bezier(.2,.8,.3,1.2) both}
+  @keyframes minideal{from{transform:translateY(-26px) scale(.6) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+  .card.flip{animation:flip .5s ease-out both}
+  @keyframes flip{from{transform:rotateY(90deg);filter:brightness(.6)}to{transform:none;filter:none}}
+  @media (prefers-reduced-motion:reduce){.card.new,.card.mini.new,.card.flip{animation:none}}
+  /* table themes (per device) */
+  [data-table=green]{--bg1:#22603f;--bg2:#143c27;--bg3:#0a2617}
+  [data-table=wine]{--bg1:#5c2232;--bg2:#3a131f;--bg3:#210a11}
+  [data-table=black]{--bg1:#2c2d33;--bg2:#17181c;--bg3:#0b0b0d}
+  [data-cards=white]{--paper:#ffffff;--paper-ink:#18295a;--frame:#eef3fc;--back:#1f3d80}
+  [data-cards=gold]{--paper:#f1dfae;--paper-ink:#3a230e;--frame:#ecd389;--back:#1e5a3a}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .swatch{appearance:none;border:2px solid var(--line);border-radius:14px;padding:8px;background:none;cursor:pointer;color:var(--ink);font:600 13px var(--sans);display:flex;flex-direction:column;align-items:center;gap:6px;min-width:78px}
+  .swatch.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(217,171,66,.35)}
+  .swatch .sw{width:56px;height:38px;border-radius:9px}
+  /* menu */
+  .menu button{display:flex;width:100%;align-items:center;gap:12px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:600 16px var(--sans);padding:14px 4px;cursor:pointer;text-align:start}
+  .menu button:first-child{border-top:0}
+  .menu .ico{width:26px;text-align:center;font-size:19px}
+  /* timer */
+  .tbar{height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0 4px}
+  .tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--gold),#f0d27a);border-radius:4px;transition:width .25s linear}
+  .tbar.low i{background:linear-gradient(90deg,#e06b5f,#f08a7e)}
+  .tsec{font:700 13px var(--sans);color:var(--muted);text-align:center}
+  /* chat */
+  .chatlog{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;font-size:15px}
+  .chatlog .m b{color:var(--gold);font-weight:700;margin-inline-end:6px}
+  .chatlog .m.me b{color:#9fd3b5}
+  .chatlog .empty{color:var(--muted);font-size:14px}
+  .emojis{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .emojis button{appearance:none;border:1px solid var(--line);background:var(--glass);border-radius:10px;font-size:19px;padding:4px 8px;cursor:pointer}
+  #chatform{display:flex;gap:8px}
+  #chatform input{flex:1;min-width:0;padding:10px 12px;font-size:16px}
+  #chatform .btn{min-height:44px;padding:8px 14px}
+  .bubble{margin-top:4px;font-size:13px;background:rgba(255,255,255,.1);border-radius:10px;padding:3px 8px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* summary + friends */
+  .sumtable{width:100%;border-collapse:collapse;font-size:14px}
+  .sumtable th{color:var(--muted);font-weight:600;font-size:12px;text-align:start;padding:6px 4px;border-bottom:1px solid var(--line)}
+  .sumtable td{padding:9px 4px;border-bottom:1px solid var(--line)}
+  .sumtable td.n{text-align:center}
+  .sumtable .net{font:800 16px var(--sans);direction:ltr;unicode-bidi:isolate}
+  .friend{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+  .friend:first-child{border-top:0}
+  .friend .nm{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;min-height:126px;align-items:center}
   .minis{display:flex;gap:4px;flex-wrap:wrap;min-height:38px;margin:6px 0 4px}
 
@@ -196,6 +241,30 @@ function setLang(l){
   screen = ''; closeModal(); render();
 }
 const langBtn = short => `<button class="pill" data-act="lang" title="${L('עברית / Hebrew','English / אנגלית')}">${short ? L('עב','EN') : L('עברית','English')}</button>`;
+// ---------------------------------------------------------------- this device: id, look, friends
+const myUid = store.get('kv_uid') || (() => {
+  const u = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+  store.set('kv_uid', u); return u;
+})();
+const look = { table: store.get('kv_table') || 'navy', cards: store.get('kv_cards') || 'classic' };
+function applyLook(){
+  document.documentElement.dataset.table = look.table;
+  document.documentElement.dataset.cards = look.cards;
+}
+applyLook();
+let friends = []; try { friends = JSON.parse(store.get('kv_friends') || '[]'); } catch {}
+let onlineFriends = new Set();
+function rememberFriends(){
+  if (!S) return;
+  let changed = false;
+  for (const p of S.players) {
+    if (!p.uid || p.uid === myUid) continue;
+    const f = friends.find(x => x.uid === p.uid);
+    if (!f) { friends.push({ uid: p.uid, name: p.name, t: Date.now() }); changed = true; }
+    else if (f.name !== p.name || Date.now() - f.t > 3600e3) { f.name = p.name; f.t = Date.now(); changed = true; }
+  }
+  if (changed) { friends.sort((a, b) => b.t - a.t); friends = friends.slice(0, 60); store.set('kv_friends', JSON.stringify(friends)); }
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function totals(cards){ let s=new Set([0]); for(const c of cards){ const o=c===12?[12,10,9]:[c]; const n=new Set(); for(const t of s) for(const x of o) n.add(t+x); s=n; } return [...s].sort((a,b)=>a-b); }
@@ -212,6 +281,7 @@ let S = null, recvAt = 0, es = null, busy = false, screen = '', leaveArmed = fal
 const regions = {};
 const draft = { bet: null, betKey: '', bank: null, firstBanker: '', newBanker: '' };
 let lastCardCount = 0, newCard = false;
+let prevCounts = {}, newMinis = {}, lastPhase = '', resultsNew = false, lastSummary = null, lastChatId = 0;
 
 async function api(path, body){
   const r = await fetch('/api/' + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
@@ -237,6 +307,7 @@ function rulesSummary(s){
     s.maxBet ? L(`Max bet ${s.maxBet}`, `הימור מקסימלי ${s.maxBet}`) : L('No max bet', 'בלי הגבלת הימור'),
     s.raiseMode === 'none' ? L('No raising', 'בלי העלאה') : s.raiseMode === 'limit' ? L(`Raise up to ${s.raiseStep} per card`, `העלאה עד ${s.raiseStep} לכל קלף`) : L('Raise any amount', 'העלאה בכל סכום'),
     s.lowerMode === 'none' ? L('No lowering', 'בלי הורדה') : s.lowerMode === 'limit' ? L(`Lower up to ${s.lowerStep} per card`, `הורדה עד ${s.lowerStep} לכל קלף`) : L('Lower any amount', 'הורדה בכל סכום'),
+    ...(s.turnSecs ? [L(`${s.turnSecs}s per turn`, `${s.turnSecs} שניות לתור`)] : []),
   ].join(' · ');
 }
 
@@ -247,6 +318,12 @@ function connect(){
     S = JSON.parse(e.data); recvAt = Date.now();
     const n = S.me ? S.me.cards.length : 0;
     newCard = n > lastCardCount && n > 0; lastCardCount = n;
+    newMinis = {};
+    for (const p of S.players) { const c = p.cardCount, was = prevCounts[p.id] ?? c; if (c > was) newMinis[p.id] = c - was; prevCounts[p.id] = c; }
+    resultsNew = S.phase === 'results' && lastPhase !== 'results'; lastPhase = S.phase;
+    if (lastSummary !== null && S.summaryShown > lastSummary) openModal(summaryHtml());
+    lastSummary = S.summaryShown;
+    rememberFriends();
     render();
   };
   es.addEventListener('gone', () => { es.close(); es = null; forget(L('You are no longer at this table.', 'כבר יצאת מהשולחן הזה.')); });
@@ -394,6 +471,17 @@ function hostBankerRow(){
     <select data-change="newBanker">${others.map(p => `<option value="${p.id}" ${p.id===draft.newBanker?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
     <button class="btn alt sm" data-act="setBanker">${L('the banker', 'לבנקאי')}</button></div>`;
 }
+// Rule sets the host saved on this device.
+const RULE_FIELDS = ['st-start', 'st-max', 'st-raise', 'st-raise-step', 'st-lower', 'st-lower-step', 'st-timer'];
+function savedRules(){ try { return JSON.parse(store.get('kv_rules') || '{}'); } catch { return {}; } }
+function savedRulesHtml(){
+  const saved = savedRules(), names = Object.keys(saved);
+  return `<div class="field" style="border-top:1px solid var(--line);padding-top:14px">
+    <label>${L('My saved rules (on this device)', 'החוקים השמורים שלי (במכשיר הזה)')}</label>
+    ${names.length ? `<div class="quick" style="justify-content:flex-start">${names.map(n => `<span class="row" style="gap:2px"><button class="btn alt sm" data-act="loadRules" data-name="${esc(n)}">${esc(n)}</button><button class="link" data-act="delRules" data-name="${esc(n)}" aria-label="${L('Delete', 'מחיקה')}">✕</button></span>`).join('')}</div>` : ''}
+    <div class="row"><input id="rules-name" class="grow" maxlength="24" placeholder="${L('Name, e.g. Hanukkah rules', 'שם, למשל: חוקי חנוכה')}"><button class="btn alt sm" data-act="saveRulesAs">${L('Save these', 'לשמור את אלה')}</button></div>
+    <small>${L('Loading fills in the form. Tap “Save rules” to use them at this table.', 'טעינה ממלאת את הטופס. כדי להפעיל בשולחן, לוחצים „שמירת החוקים”.')}</small></div>`;
+}
 function settingsModalHtml(){
   const s = S.settings, lobby = S.phase === 'lobby';
   const locked = S.phase === 'play' || S.phase === 'banker';
@@ -413,9 +501,142 @@ function settingsModalHtml(){
       <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,no)}${opt('limit',s.lowerMode,lim)}${opt('any',s.lowerMode,any)}</select>
       <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>${upTo} <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> ${chips}</span></div>
       <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
+    <div class="field"><label for="st-timer">${L('Turn timer', 'טיימר לתור')}</label>
+      <select id="st-timer">${[0,30,45,60,90,120].map(t => `<option value="${t}" ${t===(s.turnSecs||0)?'selected':''}>${t ? L(`${t} seconds`, `${t} שניות`) : L('Off', 'כבוי')}</option>`).join('')}</select>
+      <small>${L("When time runs out, the player stands (or sits out if they haven't bet yet). A banker who doesn't open the bank passes it on.", 'כשהזמן נגמר, השחקן עוצר (או לא משחק, אם עוד לא הימר). בנקאי שלא פותח את הבנק מעביר אותו הלאה.')}</small></div>
+    ${savedRulesHtml()}
     ${locked ? `<div class="note" style="margin-bottom:12px">${L('A round is being played. You can save changes once it ends.', 'סיבוב משוחק עכשיו. אפשר לשמור שינויים כשהוא ייגמר.')}</div>` : ''}
     <div class="row"><button class="btn" data-act="saveSettings" ${locked?'disabled':''}>${L('Save rules', 'שמירת החוקים')}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
 }
+// ---------------------------------------------------------------- menu, look, summary, friends
+function menuHtml(){
+  const item = (act, ico, label) => `<button data-act="${act}"><span class="ico">${ico}</span>${label}</button>`;
+  const inGame = token && S;
+  return `<h2>${L('Menu', 'תפריט')}</h2><div class="menu">
+    ${inGame && isHost() ? item('settingsModal', '⚙', L('Table rules', 'חוקי השולחן')) : ''}
+    ${inGame && canEditChips() ? item('chipsModal', '±', L("Players' chips", "ז'יטונים לשחקנים")) : ''}
+    ${inGame ? item('inviteModal', '✉', L('Invite friends', 'להזמין חברים')) : ''}
+    ${inGame ? item('summary', '📊', L('Evening summary', 'סיכום הערב')) : ''}
+    ${item('look', '🎨', L('Table & card style', 'עיצוב שולחן וקלפים'))}
+    ${item('lang', '🌐', L('עברית', 'English'))}
+    ${item('rules', '?', L('How to play', 'איך משחקים'))}
+  </div>
+  <button class="btn alt full" data-act="closeModal" style="margin-top:8px">${L('Close', 'סגירה')}</button>`;
+}
+function lookHtml(){
+  const tables = [['navy', L('Night blue', 'כחול לילה'), '#1f3150,#121a2b'], ['green', L('Green felt', 'לבד ירוק'), '#22603f,#143c27'],
+    ['wine', L('Burgundy', 'בורדו'), '#5c2232,#3a131f'], ['black', L('Black', 'שחור'), '#2c2d33,#17181c']];
+  const cards = [['classic', L('Classic', 'קלאסי'), '#f6eedb', '#2a1d12', '#7a2131'], ['white', L('White', 'לבן'), '#ffffff', '#18295a', '#1f3d80'],
+    ['gold', L('Old gold', 'זהב עתיק'), '#f1dfae', '#3a230e', '#1e5a3a']];
+  return `<h2>${L('Table & card style', 'עיצוב שולחן וקלפים')}</h2>
+    <p class="muted small" style="margin-top:0">${L('Only changes how the game looks on this device.', 'משנה את המראה רק במכשיר הזה.')}</p>
+    <h3>${L('Table', 'שולחן')}</h3>
+    <div class="swatches">${tables.map(([k, n, g]) => `<button class="swatch ${look.table===k?'on':''}" data-act="setTable" data-k="${k}"><span class="sw" style="background:linear-gradient(160deg,${g})"></span>${n}</button>`).join('')}</div>
+    <h3>${L('Cards', 'קלפים')}</h3>
+    <div class="swatches">${cards.map(([k, n, bg, ink, back]) => `<button class="swatch ${look.cards===k?'on':''}" data-act="setCards" data-k="${k}">
+      <span style="display:flex;gap:4px"><span class="card mini" style="background:${bg};color:${ink};box-shadow:none"><b>7</b></span><span class="card mini back" style="background-color:${back};border-color:${bg};box-shadow:none"></span></span>${n}</button>`).join('')}</div>
+    <button class="btn full" data-act="closeModal">${L('Done', 'סיום')}</button>`;
+}
+function summaryHtml(){
+  const rows = S.summary.slice().sort((a, b) => b.net - a.net);
+  const fmt = n => `<span class="net ${n>0?'pos':n<0?'neg':'zero'}">${n>0?'+':''}${n}</span>`;
+  const medal = i => ['🥇','🥈','🥉'][i] || (i + 1);
+  const most = (k) => { const top = rows.reduce((m, r) => r[k] > (m?.[k] ?? 0) ? r : m, null); return top; };
+  const big = most('best'), banker = most('bankerRounds');
+  const totalRounds = S.round;
+  return `<h2>${L('Evening summary', 'סיכום הערב')}</h2>
+    <p class="muted small" style="margin-top:0">${L(`${totalRounds} rounds so far. Win or loss counts from each player's starting chips (and any chips the host gave).`, `${totalRounds} סיבובים עד עכשיו. הרווח או ההפסד נספר מהז'יטונים שכל שחקן התחיל איתם (כולל מה שהמארח נתן).`)}</p>
+    <table class="sumtable"><thead><tr><th></th><th>${L('Player', 'שחקן')}</th><th class="n">${L('Result', 'תוצאה')}</th><th class="n">${L('Hands', 'ידיים')}</th><th class="n">${L('Won / lost', 'ניצח / הפסיד')}</th><th class="n">${L('Best round', 'סיבוב הכי טוב')}</th></tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td>${medal(i)}</td><td><b>${esc(r.name)}</b>${r.id===S.you?` <span class="muted small">${L('(you)', '(את/ה)')}</span>`:''}</td>
+      <td class="n">${fmt(r.net)}</td><td class="n">${r.rounds}</td><td class="n"><span class="ltr">${r.wins} / ${r.losses}</span></td><td class="n">${r.best > 0 ? fmt(r.best) : '—'}</td></tr>`).join('')}</tbody></table>
+    ${big && big.best > 0 ? `<p class="small" style="margin:12px 0 0">🔥 ${L(`Biggest win in one round: <b>${esc(big.name)}</b> (+${big.best})`, `הזכייה הכי גדולה בסיבוב אחד: <b>${esc(big.name)}</b> (‎+${big.best})`)}</p>` : ''}
+    ${banker && banker.bankerRounds > 0 ? `<p class="small" style="margin:6px 0 0">🏦 ${L(`Banked the most rounds: <b>${esc(banker.name)}</b> (${banker.bankerRounds})`, `הכי הרבה סיבובים כבנקאי: <b>${esc(banker.name)}</b> (${banker.bankerRounds})`)}</p>` : ''}
+    <div class="row" style="margin-top:16px">
+      ${isHost() ? `<button class="btn" data-act="shareSummary">${L('Show to everyone', 'להציג לכולם')}</button>` : ''}
+      <button class="btn alt" data-act="closeModal">${L('Close', 'סגירה')}</button></div>`;
+}
+function inviteHtml(){
+  const here = new Set(S.players.map(p => p.uid));
+  const list = friends.filter(f => !here.has(f.uid));
+  const rows = list.map(f => {
+    const on = onlineFriends.has(f.uid);
+    return `<div class="friend"><span class="dot ${on?'on':''}"></span><span class="nm">${esc(f.name)}</span>
+      <span class="muted small">${on ? L('online', 'מחובר') : ''}</span>
+      <button class="btn ${on?'':'alt'} sm" data-act="invite" data-uid="${f.uid}">${on ? L('Invite', 'הזמנה') : 'WhatsApp'}</button>
+      <button class="link" data-act="forget" data-uid="${f.uid}" title="${L('Remove from friends', 'הסרה מהחברים')}" aria-label="${L('Remove', 'הסרה')}">✕</button></div>`;
+  }).join('');
+  return `<h2>${L('Invite friends', 'להזמין חברים')}</h2>
+    <button class="btn full" data-act="share">${L('Share the table link', 'לשתף את הקישור לשולחן')}</button>
+    <h3 style="margin-top:18px">${L('Your friends', 'החברים שלך')}</h3>
+    ${rows ? `<div>${rows}</div><p class="muted small">${L('Friends with the game open get an invite right away. Others get a WhatsApp message with the link.', 'חברים שהמשחק פתוח אצלם יקבלו הזמנה מיד. לאחרים תישלח הודעת וואטסאפ עם הקישור.')}</p>`
+      : `<p class="muted">${L("Everyone you play with is added here automatically. Play a round together and they'll show up next time.", 'כל מי שמשחק איתך נוסף לכאן אוטומטית. אחרי שתשחקו ביחד, הם יופיעו כאן בפעם הבאה.')}</p>`}
+    <button class="btn alt full" data-act="closeModal" style="margin-top:8px">${L('Close', 'סגירה')}</button>`;
+}
+async function refreshOnline(){
+  if (!friends.length) return;
+  try {
+    const r = await fetch('/api/online', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ uids: friends.map(f => f.uid) }) });
+    const d = await r.json();
+    const next = new Set(d.online || []);
+    const changed = next.size !== onlineFriends.size || [...next].some(u => !onlineFriends.has(u));
+    onlineFriends = next;
+    if (changed && document.querySelector('.friend')) openModal(inviteHtml());
+  } catch {}
+}
+async function invite(uid){
+  const f = friends.find(x => x.uid === uid);
+  if (!f || !S) return;
+  try {
+    const d = await api('invite', { room: code, token, to: uid });
+    if (d.online) { toast(L(`Invite sent to ${f.name}.`, `ההזמנה נשלחה אל ${f.name}.`), true); return; }
+  } catch (e) { toast(e.message); return; }
+  const link = location.origin + '/?room=' + S.code;
+  const text = L(`Join my Kvitlech table! ${link}`, `בואו לשחק איתי קוויטלעך! ${link}`);
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+// Live channel for this device, so friends can invite you while the game is open.
+let pres = null;
+function openPresence(){
+  if (pres) pres.close();
+  pres = new EventSource('/presence?uid=' + myUid);
+  pres.addEventListener('invite', e => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (token && code === d.room) return;
+    openModal(`<h2>${L('You are invited!', 'הוזמנת!')}</h2>
+      <p>${L(`<b>${esc(d.from)}</b> invites you to play at table <b class="ltr">${esc(d.room)}</b>.`, `<b>${esc(d.from)}</b> מזמין אותך לשחק בשולחן <b class="ltr">${esc(d.room)}</b>.`)}</p>
+      <div class="row"><button class="btn" data-act="acceptInvite" data-room="${esc(d.room)}">${L('Join', 'להצטרף')}</button><button class="btn alt" data-act="closeModal">${L('Not now', 'לא עכשיו')}</button></div>`);
+    if (navigator.vibrate) try { navigator.vibrate([120, 60, 120]); } catch {}
+  });
+}
+async function acceptInvite(room){
+  closeModal();
+  if (es) { es.close(); es = null; }
+  code = room; S = null; screen = '';
+  token = store.get('kv_tok_' + room);
+  history.replaceState(null, '', '?room=' + room);
+  if (token) { render(); return connect(); }
+  const name = store.get('kv_name');
+  if (!name) { token = null; return render(); }
+  await joinRoom('join', room, name);
+}
+function timerHtml(){
+  if (!S.timeLeft || !S.settings.turnSecs) return '';
+  const end = recvAt + S.timeLeft, total = S.settings.turnSecs * 1000;
+  return `<div class="tbar" data-end="${end}" data-total="${total}"><i></i></div><div class="tsec" data-end="${end}"></div>`;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const el of document.querySelectorAll('.tbar[data-end]')) {
+    const left = Math.max(0, +el.dataset.end - now), f = left / +el.dataset.total;
+    el.firstElementChild.style.width = (f * 100).toFixed(1) + '%';
+    el.classList.toggle('low', left < 10000);
+  }
+  for (const el of document.querySelectorAll('.tsec[data-end]')) {
+    const left = Math.max(0, Math.ceil((+el.dataset.end - now) / 1000));
+    el.textContent = L(`${left}s left`, `נשארו ${left} שניות`);
+  }
+}, 250);
+
 function canEditChips(){ return isHost() && ['lobby','bank','results'].includes(S.phase); }
 function chipsModalHtml(){
   const rows = S.players.map(p => `<div class="row" style="margin-bottom:8px;flex-wrap:nowrap">
@@ -433,7 +654,7 @@ function chipsModalHtml(){
 function homeHtml(){
   const name = esc(store.get('kv_name') || '');
   return `<div class="wrap">
-    <div class="langbar">${langBtn()}</div>
+    <div class="langbar" style="gap:6px"><button class="pill" data-act="look" title="${L('Table & card style', 'עיצוב שולחן וקלפים')}">🎨</button>${langBtn()}</div>
     <div class="hero">
       <div class="fan ltr">${cardHtml(11,'big')}${cardHtml(12,'big')}${cardHtml(2,'big')}</div>
       <h1>${L('Kvitlech', 'קוויטלעך')}</h1>
@@ -468,11 +689,9 @@ function topbarHtml(){
     <div class="brand">${L('Kvitlech', 'קוויטלעך')}</div>
     <div class="row" style="gap:6px">
       ${connected ? '' : `<span class="pill warn">${L('Reconnecting…', 'מתחבר מחדש…')}</span>`}
-      ${canEditChips() && S.phase !== 'lobby' ? `<button class="pill" data-act="chipsModal" title="${L("Players' chips", "ז'יטונים לשחקנים")}">${L('± Chips', "± ז'יטונים")}</button>` : ''}
-      ${isHost() ? `<button class="pill" data-act="settingsModal" title="${L('Table rules', 'חוקי השולחן')}">${L('⚙ Rules', '⚙ חוקים')}</button>` : ''}
-      <button class="pill" data-act="share" title="${L('Invite friends', 'להזמין חברים')}">${L('Table', 'שולחן')} <span class="ltr">${esc(S.code)}</span> ⤴</button>
-      ${langBtn(true)}
-      <button class="pill" data-act="rules" aria-label="${L('How to play', 'איך משחקים')}">?</button>
+      <button class="pill" data-act="inviteModal" title="${L('Invite friends', 'להזמין חברים')}">${L('Table', 'שולחן')} <span class="ltr">${esc(S.code)}</span> ✉</button>
+      ${S.round ? `<button class="pill" data-act="summary" title="${L('Evening summary', 'סיכום הערב')}">📊</button>` : ''}
+      <button class="pill" data-act="menu" aria-label="${L('Menu', 'תפריט')}">☰</button>
     </div>
   </div>`;
 }
@@ -492,7 +711,7 @@ function lobbyRegions(){
     a: `<div class="panel center">
           <div class="muted small">${L('Table code', 'קוד שולחן')}</div>
           <div class="bigcode ltr">${esc(S.code)}</div>
-          <button class="btn" data-act="share">${L('Invite friends', 'להזמין חברים')}</button>
+          <button class="btn" data-act="inviteModal">${L('Invite friends', 'להזמין חברים')}</button>
           <p class="muted small" style="margin:12px 0 0">${L(`Send them the link, or they can open <b>${esc(location.host)}</b> and type the code.`, `שולחים להם את הקישור, או שהם פותחים את <b class="ltr">${esc(location.host)}</b> ומקלידים את הקוד.`)}</p>
         </div>`,
     b: `<div class="panel"><h3>${L('Players', 'שחקנים')} (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
@@ -524,7 +743,10 @@ function tableRegions(){
   const seats = seatOrder().map(p => {
     const turn = p.id === S.turnId && (S.phase === 'play' || S.phase === 'banker');
     const [txt, cls] = statusOf(p);
-    const minis = p.cards ? p.cards.map(c => cardHtml(c,'mini')).join('') : Array.from({length:p.cardCount}, () => cardHtml(null,'mini')).join('');
+    const fresh = newMinis[p.id] || 0, isNew = i => i >= p.cardCount - fresh;
+    const minis = p.cards ? p.cards.map((c, i) => cardHtml(c,'mini', isNew(i))).join('') : Array.from({length:p.cardCount}, (_, i) => cardHtml(null,'mini', isNew(i))).join('');
+    const said = S.chat.filter(m => m.pid === p.id).pop();
+    const bubble = said && S.now - said.t + (Date.now() - recvAt) < 8000 ? `<div class="bubble">💬 ${esc(said.text)}</div>` : '';
     return `<div class="seat ${turn?'turn':''} ${p.id===S.you?'me':''}">
       <div class="seat-top"><span class="dot ${p.online?'on':''}" title="${p.online?L('online','מחובר'):L('offline','לא מחובר')}"></span>
         <span class="nm">${esc(p.name)}${p.id===S.you?` <i>${L('(you)', '(את/ה)')}</i>`:''}</span>
@@ -532,7 +754,7 @@ function tableRegions(){
       </div>
       <div class="chips"><span class="chip-ico"></span>${p.chips}${p.taken?` <span class="muted small">· ${L('took', 'לקח')} ${p.taken}</span>`:''}</div>
       <div class="minis ltr">${minis}</div>
-      <div class="st ${cls}">${txt || '&nbsp;'}</div>
+      <div class="st ${cls}">${txt || '&nbsp;'}</div>${turn ? timerHtml() : ''}${bubble}
     </div>`;
   }).join('');
 
@@ -561,6 +783,10 @@ function tableRegions(){
   return { a: bankA, b: `<div class="seats">${seats}</div>`, c: mine, d: resultsHtml() + actionsHtml(), e: logHtml() + leaveHtml() };
 }
 
+function flipCard(c, i){
+  const h = cardHtml(c, 'mini');
+  return resultsNew ? h.replace('class="card mini', `style="animation-delay:${i * 90}ms" class="flip card mini`) : h;
+}
 function resultsHtml(){
   const R = S.results;
   if (S.phase !== 'results' || !R) return '';
@@ -573,12 +799,12 @@ function resultsHtml(){
   })[l.status] || (l.note ? noteText(l.note) : L('Sat out', 'לא שיחק'));
   const lines = R.lines.map(l => `<div class="line">
       <div class="who"><b>${esc(l.name)}${l.id===S.you?` <span class="muted">${L('(you)', '(את/ה)')}</span>`:''}</b><span class="muted small">${outcome(l)}</span></div>
-      <div class="minis ltr" style="margin:0">${l.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(l.delta)}
+      <div class="minis ltr" style="margin:0">${l.cards.map((c, i) => flipCard(c, i)).join('')}</div>${d(l.delta)}
     </div>`).join('');
   return `<div class="panel results">
       <h3>${L(`Round ${R.round} results`, `תוצאות סיבוב ${R.round}`)}</h3>
       <div class="line"><div class="who"><b>${esc(b.name)} <span class="tag gold">${L('banker', 'בנקאי')}</span></b><span class="muted small">${bTxt}</span></div>
-        <div class="minis ltr" style="margin:0">${b.cards.map(c => cardHtml(c,'mini')).join('')}</div>${d(b.delta)}</div>
+        <div class="minis ltr" style="margin:0">${b.cards.map((c, i) => flipCard(c, i)).join('')}</div>${d(b.delta)}</div>
       ${lines}
       ${R.bankEmpty ? `<div class="note">${L('The bank is empty — the banker role passes to the next player on the right.', 'הבנק ריק — תפקיד הבנקאי עובר לשחקן הבא מימין.')}</div>` : ''}
     </div>`;
@@ -588,7 +814,7 @@ function elvaroonHtml(card){
   const cards = S.me.cards;
   const keepTxt = totalText([...cards, card]).replace(/<[^>]+>/g,'');
   return `<div class="panel actions center">
-      <div class="turn-banner">${L('Elvaroon!', 'אלווארון!')}</div>
+      <div class="turn-banner">${L('Elvaroon!', 'אלווארון!')}</div>${timerHtml()}
       <p style="margin:0 0 12px">${L("You're at 11 and drew another 11. You may reject it and take the next card instead.", 'יש לך 11 ושלפת עוד 11. אפשר לדחות אותו ולקחת את הקלף הבא במקומו.')}</p>
       <div class="hand" style="min-height:0;margin-bottom:12px">${cardHtml(card,'big',true)}</div>
       <div class="row">
@@ -611,7 +837,7 @@ function actionsHtml(){
     if (draft.bank == null || draft.bank > m.chips) draft.bank = Math.min(m.chips, S.settings.startChips);
     draft.bank = Math.max(1, draft.bank);
     return wrap(`<div class="center">
-        <div class="turn-banner">${L("You're the banker!", 'הבנק אצלך!')}</div>
+        <div class="turn-banner">${L("You're the banker!", 'הבנק אצלך!')}</div>${timerHtml()}
         <p class="muted" style="margin:0">${L(`How many of your ${m.chips} chips go into the bank? Players can't bet more than the bank holds in total.`, `כמה מתוך ${m.chips} הז'יטונים שלך נכנסים לבנק? השחקנים לא יכולים להמר ביחד על יותר ממה שיש בבנק.`)}</p>
         <div class="stepper"><button class="btn alt" data-act="bank-" aria-label="less">−</button><div class="val">${draft.bank}</div><button class="btn alt" data-act="bank+" aria-label="more">+</button></div>
         <div class="quick">
@@ -642,7 +868,7 @@ function actionsHtml(){
       const changeTxt = (min === cur && capv === cur) ? L('You can only keep it for the next card.', 'לקלף הבא אפשר רק להשאיר אותו.')
         : L(`For the next card you can bet ${range}.`, `לקלף הבא אפשר להמר ${range}.`);
       return wrap(`<div class="center">
-          <div class="turn-banner">${L('Your turn', 'תורך')}</div>
+          <div class="turn-banner">${L('Your turn', 'תורך')}</div>${timerHtml()}
           <p class="muted" style="margin:0">${cur ? L(`Your bet is <b style="color:var(--ink)">${cur}</b>. ${changeTxt} Or stand.`, `ההימור שלך: <b style="color:var(--ink)">${cur}</b>. ${changeTxt} או לעצור.`) : L('Place your bet, then take a card or stand.', 'מהמרים, ואז לוקחים קלף או עוצרים.')}</p>
           <div class="stepper"><button class="btn alt" data-act="bet-" aria-label="less" ${draft.bet<=min?'disabled':''}>−</button><div class="val">${draft.bet}</div><button class="btn alt" data-act="bet+" aria-label="more" ${draft.bet>=capv?'disabled':''}>+</button></div>
           <div class="quick">${quick}</div>
@@ -660,7 +886,7 @@ function actionsHtml(){
   if (S.phase === 'banker') {
     if (isBanker()) {
       if (S.me.pending != null) return elvaroonHtml(S.me.pending);
-      return wrap(`<div class="center"><div class="turn-banner">${L('Your turn, banker', 'תורך, בנקאי')}</div>
+      return wrap(`<div class="center"><div class="turn-banner">${L('Your turn, banker', 'תורך, בנקאי')}</div>${timerHtml()}
           <p class="muted" style="margin:0 0 12px">${L(`Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.`, `הימורים פתוחים: <b style="color:var(--ink)">${S.openBets}</b>. אפשר לקחת כמה קלפים שרוצים ולעצור מתי שרוצים. תיקו — הבנקאי מנצח.`)}</p></div>
         <div class="row"><button class="btn" data-act="card">${L('Take a card', 'לקחת קלף')}</button><button class="btn alt" data-act="stand">${L('Stand', 'לעצור')}</button></div>`);
     }
@@ -706,6 +932,7 @@ function rulesHtml(){
       <li><b>הבנקאי משחק אחרון</b> ויכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
       <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
+      <li><b>טיימר לתור:</b> אם המארח מפעיל אותו, שחקן שנגמר לו הזמן עוצר (או לא משחק, אם עוד לא הימר).</li>
       <li><b>ז'יטונים:</b> רק המארח קובע כמה ז'יטונים יש לכל שחקן, לפני המשחק ובין סיבובים. אלה ז'יטונים למשחק בלבד.</li>
     </ul>
     <button class="btn full" data-act="closeModal">הבנתי</button>`;
@@ -725,6 +952,7 @@ function rulesHtml(){
       <li><b>The banker plays last</b> and can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
       <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>
+      <li><b>Turn timer:</b> if the host turns it on, a player whose time runs out stands (or sits out if they haven't bet yet).</li>
       <li><b>Chips:</b> only the host decides how many chips each player has, before the game and between rounds. It's play chips only.</li>
     </ul>
     <button class="btn full" data-act="closeModal">Got it</button>`;
@@ -744,14 +972,41 @@ function render(){
     for (const k in regions) delete regions[k];
     if (want === 'home') app.innerHTML = homeHtml();
     else if (want === 'loading') app.innerHTML = `<div class="wrap"><div class="hero"><h1>${L('Kvitlech', 'קוויטלעך')}</h1><p style="margin-top:14px">${L(`Connecting to table ${esc(code)}…`, `מתחברים לשולחן ${esc(code)}…`)}</p></div></div>`;
-    else app.innerHTML = `<div class="wrap"><div id="r-top"></div><div id="r-a"></div><div id="r-b"></div><div id="r-c"></div><div id="r-d"></div><div id="r-e"></div></div>`;
+    else { app.innerHTML = `<div class="wrap"><div id="r-top"></div><div id="r-a"></div><div id="r-b"></div><div id="r-c"></div><div id="r-d"></div>
+      <div class="panel"><h3>${L('Chat', "צ'אט")}</h3><div class="chatlog" id="chatlog"></div>
+        <div class="emojis">${['👍','😂','😮','🔥','🙏','😅','🎉','🍀'].map(x => `<button type="button" data-act="emoji" data-e="${x}">${x}</button>`).join('')}</div>
+        <form id="chatform"><input id="chatin" maxlength="150" autocomplete="off" enterkeyhint="send" placeholder="${L('Write to the table…', 'לכתוב לשולחן…')}"><button class="btn" type="submit">${L('Send', 'שליחה')}</button></form></div>
+      <div id="r-e"></div></div>`; lastChatId = -1; }
   }
   if (screen === 'game') {
     const r = S.phase === 'lobby' ? lobbyRegions() : tableRegions();
     setRegion('top', topbarHtml());
     for (const k of ['a','b','c','d','e']) setRegion(k, r[k] || '');
+    renderChat();
   }
 }
+
+function renderChat(){
+  const box = document.getElementById('chatlog');
+  const last = S.chat.length ? S.chat[S.chat.length - 1].id : 0;
+  if (!box || last === lastChatId) return;
+  lastChatId = last;
+  box.innerHTML = S.chat.length ? S.chat.map(m => `<div class="m ${m.pid===S.you?'me':''}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`).join('')
+    : `<div class="empty">${L('No messages yet. Say hi!', 'עוד אין הודעות. אפשר להגיד שלום!')}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+async function sendChat(text){
+  text = String(text || '').trim();
+  if (!text) return;
+  try { await api('act', { room: code, token, type: 'chat', text }); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'chatform') return;
+  e.preventDefault();
+  const inp = document.getElementById('chatin');
+  if (await sendChat(inp.value)) inp.value = '';
+});
 
 // ---------------------------------------------------------------- input
 async function enter(kind){
@@ -764,15 +1019,18 @@ async function enter(kind){
     room = (document.getElementById('code')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
     if (!room) { toast(L('Type the table code your friend sent you.', 'נא להקליד את קוד השולחן שקיבלת.')); return; }
   }
+  await joinRoom(kind, room, name);
+}
+async function joinRoom(kind, room, name){
   if (busy) return; busy = true;
   try {
     await serverReady();
-    const res = kind === 'create' ? await api('create', { name }) : await api('join', { room, name });
+    const res = kind === 'create' ? await api('create', { name, uid: myUid }) : await api('join', { room, name, uid: myUid });
     code = res.room; token = res.token;
     store.set('kv_tok_' + code, token);
     history.replaceState(null, '', '?room=' + code);
     render(); connect();
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); if (!token) { screen = ''; render(); } }
   finally { busy = false; }
 }
 async function share(){
@@ -799,6 +1057,33 @@ document.addEventListener('click', e => {
     case 'newtable': code = ''; history.replaceState(null, '', '/'); screen = ''; return render();
     case 'rules': return openModal(rulesHtml());
     case 'lang': return setLang(lang === 'he' ? 'en' : 'he');
+    case 'menu': return openModal(menuHtml());
+    case 'look': return openModal(lookHtml());
+    case 'setTable': look.table = el.dataset.k; store.set('kv_table', look.table); applyLook(); return openModal(lookHtml());
+    case 'setCards': look.cards = el.dataset.k; store.set('kv_cards', look.cards); applyLook(); return openModal(lookHtml());
+    case 'summary': return openModal(summaryHtml());
+    case 'shareSummary': return act('showSummary');
+    case 'inviteModal': openModal(inviteHtml()); return refreshOnline();
+    case 'invite': return invite(el.dataset.uid);
+    case 'forget': friends = friends.filter(f => f.uid !== el.dataset.uid); store.set('kv_friends', JSON.stringify(friends)); return openModal(inviteHtml());
+    case 'acceptInvite': return acceptInvite(el.dataset.room);
+    case 'emoji': return sendChat(el.dataset.e);
+    case 'saveRulesAs': {
+      const name = (document.getElementById('rules-name')?.value || '').trim();
+      if (!name) { toast(L('Give these rules a name.', 'נא לתת שם לחוקים.')); return; }
+      const saved = savedRules(), vals = {};
+      for (const id of RULE_FIELDS) { const f = document.getElementById(id); if (f) vals[id] = f.value; }
+      saved[name] = vals; store.set('kv_rules', JSON.stringify(saved));
+      const keep = {}; for (const id of RULE_FIELDS) { const f = document.getElementById(id); if (f) keep[id] = f.value; }
+      openModal(settingsModalHtml()); fillRules(keep);
+      return toast(L(`Saved “${name}” on this device.`, `„${name}” נשמר במכשיר הזה.`), true);
+    }
+    case 'loadRules': { const v = savedRules()[el.dataset.name]; if (v) { fillRules(v); toast(L('Loaded — tap “Save rules” to use them.', 'נטען — לוחצים „שמירת החוקים” כדי להפעיל.'), true); } return; }
+    case 'delRules': {
+      const saved = savedRules(); delete saved[el.dataset.name]; store.set('kv_rules', JSON.stringify(saved));
+      const keep = {}; for (const id of RULE_FIELDS) { const f = document.getElementById(id); if (f) keep[id] = f.value; }
+      openModal(settingsModalHtml()); return fillRules(keep);
+    }
     case 'install': return install();
     case 'closeModal': return closeModal();
     case 'settingsModal': return openModal(settingsModalHtml());
@@ -810,7 +1095,7 @@ document.addEventListener('click', e => {
     }
     case 'saveSettings': {
       const val = id => document.getElementById(id)?.value;
-      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step') };
+      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), turnSecs: val('st-timer') };
       if (document.getElementById('st-start')) body.startChips = val('st-start');
       return act('settings', body).then(ok => { if (ok) { closeModal(); toast(L('Table rules saved.', 'חוקי השולחן נשמרו.'), true); } });
     }
@@ -843,6 +1128,12 @@ document.addEventListener('click', e => {
     case 'skip': return act('skip');
   }
 });
+function fillRules(v){
+  for (const id of RULE_FIELDS) {
+    const f = document.getElementById(id);
+    if (f && v[id] != null) { f.value = v[id]; if (f.dataset.toggle) document.getElementById(f.dataset.toggle).hidden = f.value !== 'limit'; }
+  }
+}
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.change === 'firstBanker') draft.firstBanker = t.value;
@@ -857,6 +1148,8 @@ document.addEventListener('keydown', e => {
 // ---------------------------------------------------------------- go
 render();
 if (token) connect();
+openPresence();
+setInterval(() => { if (document.querySelector('.friend')) refreshOnline(); }, 15000);
 </script>
 </body>
 </html>
