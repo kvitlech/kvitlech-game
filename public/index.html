@@ -162,7 +162,9 @@
   .total .opt.best{background:var(--gold);border-color:var(--gold);color:#2a1d12}
   .total .opt.over{color:var(--muted);text-decoration:line-through;opacity:.7}
   .total .hint{display:block;margin-top:6px;font-size:13px}
-  .card.pending{outline:3px dashed var(--gold);outline-offset:4px}
+  .elv{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+  .elv .btn.on{background:var(--gold);color:#2a1d12;border-color:var(--gold)}
+  .elv small{flex-basis:100%;text-align:center;color:var(--muted)}
 
   .turn-banner{font:900 26px var(--serif);color:var(--gold);margin-bottom:4px}
   .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 8px}
@@ -517,7 +519,7 @@ function settingsModalHtml(){
       <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
     <div class="field"><label for="st-elv">${L('Elvaroon', 'אלווארון')}</label>
       <select id="st-elv">${opt('on', s.elvaroon === false ? 'off' : 'on', L('On', 'פעיל'))}${opt('off', s.elvaroon === false ? 'off' : 'on', L('Off', 'כבוי'))}</select>
-      <small>${L('At 11, a player who draws another 11 may reject it. When on, the game asks the player each time.', 'עם 11, שחקן ששולף עוד 11 יכול לדחות אותו. כשהחוק פעיל, המשחק שואל את השחקן בכל פעם.')}</small></div>
+      <small>${L('At 11, a player can say Elvaroon before taking a card; if it is an 11, it is thrown away and they get the next card.', 'עם 11, שחקן יכול להגיד אלווארון לפני שלוקח קלף; אם הקלף הוא 11, הוא נזרק ומקבלים את הבא.')}</small></div>
     <div class="field"><label for="st-timer">${L('Turn timer', 'טיימר לתור')}</label>
       <div class="row" style="flex-wrap:nowrap"><input id="st-timer" type="range" min="0" max="180" step="5" value="${s.turnSecs || 0}" data-timer-label="st-timer-v" style="flex:1;padding:0;accent-color:var(--gold);background:none;border:0">
         <b id="st-timer-v" style="min-width:86px;text-align:center;color:var(--gold)">${timerLabel(s.turnSecs || 0)}</b></div>
@@ -787,13 +789,11 @@ function tableRegions(){
   // my hand
   let mine = '';
   const cards = S.me ? S.me.cards : [];
-  const pend = S.me ? S.me.pending : null;
   if (S.phase !== 'bank') {
     if (cards.length) {
-      const shownCards = pend != null ? [...cards, pend] : cards;
       mine = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">${L('Your cards', 'הקלפים שלך')}</h3><span class="muted small">${L('only you can see these', 'רק את/ה רואה אותם')}</span></div>
-        <div class="hand ltr">${cards.map((c,i) => cardHtml(c,'big', newCard && pend == null && i===cards.length-1)).join('')}${pend != null ? cardHtml(pend, 'big pending', true) : ''}</div>
-        <div class="total">${totalText(shownCards)}</div></div>`;
+        <div class="hand ltr">${cards.map((c,i) => cardHtml(c,'big', newCard && i===cards.length-1)).join('')}</div>
+        <div class="total">${totalText(cards)}</div></div>`;
     } else if (S.phase !== 'results') {
       mine = `<div class="panel center muted">${m.note === 'joins next round' ? L('You joined mid-round — you\'ll be dealt in next round.', 'הצטרפת באמצע סיבוב — תקבל/י קלפים בסיבוב הבא.') : L('You\'re not in this round.', 'את/ה לא בסיבוב הזה.')}</div>`;
     }
@@ -829,16 +829,12 @@ function resultsHtml(){
     </div>`;
 }
 
-function elvaroonHtml(card){
-  const keepTxt = bestText([...S.me.cards, card]);
-  return `<div class="panel actions center">
-      <div class="turn-banner">${L('You drew an 11', 'שלפת 11')}</div>${timerHtml()}
-      <p class="muted" style="margin:0 0 12px">${L('It is in your hand (with the dashed frame). Use Elvaroon to send it back and take the next card — or keep it.', 'הוא נמצא ביד שלך (עם המסגרת המקווקוות). אפשר ללחוץ „אלווארון” כדי להחזיר אותו ולקחת את הקלף הבא — או לשמור אותו.')}</p>
-      <div class="row">
-        <button class="btn" data-act="elv-reject">🔄 ${L('Elvaroon', 'אלווארון')}</button>
-        <button class="btn alt" data-act="elv-keep">${L('Keep the 11', 'לשמור את ה-11')} (${keepTxt})</button>
-      </div>
-    </div>`;
+// Say "Elvaroon" before taking the card: if it is an 11, the game throws it away and deals the next one.
+function elvaroonToggle(){
+  if (!S.me || !S.me.canElvaroon) { draft.elv = false; return ''; }
+  return `<div class="elv"><button class="btn alt sm ${draft.elv ? 'on' : ''}" data-act="elvToggle" aria-pressed="${draft.elv}">🔄 ${L('Elvaroon', 'אלווארון')}${draft.elv ? ' ✓' : ''}</button>
+    <small>${draft.elv ? L('Said! If the next card is an 11, it is thrown away and you get the card after it.', 'אמרת אלווארון! אם הקלף הבא הוא 11, הוא נזרק ומקבלים את הקלף שאחריו.')
+      : L("You're at 11. Say Elvaroon before taking the card to throw away an 11.", 'יש לך 11. אומרים אלווארון לפני שלוקחים קלף, וכך 11 שיגיע ייזרק.')}</small></div>`;
 }
 function resumeHtml(){
   const m = S.me;
@@ -877,10 +873,9 @@ function actionsHtml(){
 
   if (S.phase === 'play') {
     if (S.turnId === S.you) {
-      if (S.me.pending != null) return elvaroonHtml(S.me.pending);
       const { min, max: capv } = S.me.range, cur = m.bet;
       const key = S.round + ':' + S.me.cards.length + ':' + cur;
-      if (draft.betKey !== key) { draft.betKey = key; draft.bet = cur || Math.min(capv, Math.max(1, Math.round(S.settings.startChips / 20))); }
+      if (draft.betKey !== key) { draft.betKey = key; draft.elv = false; draft.bet = cur || Math.min(capv, Math.max(1, Math.round(S.settings.startChips / 20))); }
       draft.bet = Math.min(capv, Math.max(min, draft.bet));
       const raising = cur > 0 && draft.bet > cur, lowering = cur > 0 && draft.bet < cur;
       const quick = cur
@@ -900,8 +895,9 @@ function actionsHtml(){
           <div class="quick">${quick}</div>
           <p class="muted small" style="margin:0 0 12px">${cur ? rulesSummary(S.settings).split(' · ').slice(0,3).join(' · ') : L(`Most you can bet now: ${capv} (table max, your chips and what's left in the bank).`, `הכי הרבה שאפשר להמר עכשיו: ${capv} (לפי מקסימום השולחן, הז'יטונים שלך ומה שנשאר בבנק).`)}</p>
         </div>
+        ${elvaroonToggle()}
         <div class="row">
-          <button class="btn" data-act="card">${raising ? L(`Raise to ${draft.bet} & take a card`, `להעלות ל-${draft.bet} ולקחת קלף`) : lowering ? L(`Lower to ${draft.bet} & take a card`, `להוריד ל-${draft.bet} ולקחת קלף`) : cur ? L('Take a card', 'לקחת קלף') : L(`Bet ${draft.bet} & take a card`, `להמר ${draft.bet} ולקחת קלף`)}</button>
+          <button class="btn" data-act="card">${draft.elv ? '🔄 ' : ''}${raising ? L(`Raise to ${draft.bet} & take a card`, `להעלות ל-${draft.bet} ולקחת קלף`) : lowering ? L(`Lower to ${draft.bet} & take a card`, `להוריד ל-${draft.bet} ולקחת קלף`) : cur ? L('Take a card', 'לקחת קלף') : L(`Bet ${draft.bet} & take a card`, `להמר ${draft.bet} ולקחת קלף`)}</button>
           <button class="btn alt" data-act="stand">${cur ? L(`Stand (bet ${cur})`, `לעצור (הימור ${cur})`) : L(`Bet ${draft.bet} & stand`, `להמר ${draft.bet} ולעצור`)}</button>
         </div>
         ${cur ? '' : `<div class="center"><button class="link" data-act="pass">${L('Sit out this round', 'לא לשחק בסיבוב הזה')}</button></div>`}`);
@@ -911,10 +907,10 @@ function actionsHtml(){
 
   if (S.phase === 'banker') {
     if (isBanker()) {
-      if (S.me.pending != null) return elvaroonHtml(S.me.pending);
       return wrap(`<div class="center"><div class="turn-banner">${L('Your turn, banker', 'תורך, בנקאי')}</div>${timerHtml()}
           <p class="muted" style="margin:0 0 12px">${L(`Open bets: <b style="color:var(--ink)">${S.openBets}</b>. Take as many cards as you like and stop whenever you want. Ties go to you.`, `הימורים פתוחים: <b style="color:var(--ink)">${S.openBets}</b>. אפשר לקחת כמה קלפים שרוצים ולעצור מתי שרוצים. תיקו — הבנקאי מנצח.`)}</p></div>
-        <div class="row"><button class="btn" data-act="card">${L('Take a card', 'לקחת קלף')}</button><button class="btn alt" data-act="stand">${L('Stand', 'לעצור')}</button></div>`);
+        ${(() => { const k = 'b' + S.round + ':' + S.me.cards.length; if (draft.elvKey !== k) { draft.elvKey = k; draft.elv = false; } return elvaroonToggle(); })()}
+        <div class="row"><button class="btn" data-act="card">${draft.elv ? '🔄 ' : ''}${L('Take a card', 'לקחת קלף')}</button><button class="btn alt" data-act="stand">${L('Stand', 'לעצור')}</button></div>`);
     }
     const bc = banker?.cards || [];
     const shown = bc.length > 1 ? `<div class="hand ltr" style="min-height:0;margin:0 0 6px">${bc.map((c, i) => cardHtml(c, '', newMinis[banker.id] && i >= bc.length - newMinis[banker.id])).join('')}</div>
@@ -957,7 +953,7 @@ function rulesHtml(){
       <li><b>מעל 21</b> — מפסידים את ההימור מיד. <b>בדיוק 21</b> — מקבלים תשלום מיד.</li>
       <li><b>12</b> נחשב 12, 10 או 9 — המשחק בוחר את מה שהכי טוב לך.</li>
       <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך הם „ראש” (2 או 11), או שני קלפי 12 — ניצחת מיד.</li>
-      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו. המשחק לא עושה את זה לבד: ה-11 מופיע ביד שלך, ואם רוצים — לוחצים על כפתור „אלווארון”. המארח יכול לכבות את החוק הזה.</li>
+      <li><b>אלווארון:</b> כשיש לך 11, אפשר להגיד „אלווארון” (הכפתור 🔄) לפני שלוקחים קלף. אם הקלף הזה הוא 11, הוא נזרק מיד ומקבלים את הקלף הבא. אם לא אמרת, ה-11 נשאר ביד. המארח יכול לכבות את החוק הזה.</li>
       <li><b>שינית את דעתך?</b> אחרי שעצרת, אפשר עדיין לקחת עוד קלף כל עוד הבנקאי לא לקח קלף.</li>
       <li><b>הבנקאי משחק אחרון.</b> הקלף הראשון של הבנקאי סודי, אבל כל קלף שהוא לוקח אחריו גלוי לכולם. הבנקאי יכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
@@ -978,7 +974,7 @@ function rulesHtml(){
       <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
       <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
       <li><b>Natural:</b> if your first two cards are both Heads (2s and 11s), or two 12s, you win at once.</li>
-      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead. The game never does this on its own: the 11 shows in your hand and you press the Elvaroon button if you want it. The host can turn this rule off.</li>
+      <li><b>Elvaroon:</b> when you're at 11, you can say “Elvaroon” (the 🔄 button) before taking a card. If that card is an 11, it is thrown away at once and you get the next card. If you didn't say it, an 11 stays in your hand. The host can turn this rule off.</li>
       <li><b>Changed your mind?</b> After you stand, you can still take another card as long as the banker hasn't taken a card yet.</li>
       <li><b>The banker plays last.</b> The banker's first card stays secret, but every card the banker takes after it is shown to everyone. The banker can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
@@ -1151,11 +1147,10 @@ document.addEventListener('click', e => {
     case 'bank+': draft.bank++; return render();
     case 'bankset': draft.bank = v; return render();
     case 'openBank': return act('bank', { amount: draft.bank });
-    case 'card': return act('card', S.phase === 'play' ? { bet: draft.bet } : {});
+    case 'card': return act('card', S.phase === 'play' ? { bet: draft.bet, elvaroon: !!draft.elv } : { elvaroon: !!draft.elv });
+    case 'elvToggle': draft.elv = !draft.elv; return render();
     case 'stand': return act('stand', S.phase === 'play' ? { bet: draft.bet } : {});
     case 'pass': return act('pass');
-    case 'elv-keep': return act('elvaroon', { reject: false });
-    case 'elv-reject': return act('elvaroon', { reject: true });
     case 'next': return act('next');
     case 'closeBank': return act('closeBank');
     case 'skip': return act('skip');

@@ -245,10 +245,24 @@ function drawCard(room) {
   }
   return room.deck.pop();
 }
-// Elvaroon: at 11, a drawn 11 may be rejected for the next card.
-function elvaroonOffer(room, hand, c) {
-  return room.settings.elvaroon !== false && c === 11 && totals(hand).includes(11) && !isNatural([...hand, c]) &&
-    (room.deck.length > 0 || room.discard.length > 0);
+// Elvaroon: at 11, a player says "Elvaroon" when taking a card. If that card is an 11
+// it is thrown away at once and the next card is drawn instead (again and again while 11s come).
+function canElvaroon(room, p) {
+  return room.settings.elvaroon !== false && totals(p.hand).includes(11);
+}
+function drawForElvaroon(room, p, say) {
+  if (!say) return drawCard(room);
+  if (room.settings.elvaroon === false) fail(T`Elvaroon is turned off at this table.`);
+  if (!canElvaroon(room, p)) fail(T`Elvaroon is only possible when you're at 11.`);
+  log(room, T`${p.name} says Elvaroon.`);
+  let c = drawCard(room);
+  // An 11 that would make a natural (two Heads) is a win, so it is kept.
+  while (c === 11 && !isNatural([...p.hand, c])) {
+    room.discard.push(c);
+    log(room, T`Elvaroon! ${p.name} draws an 11 and throws it away.`);
+    c = drawCard(room);
+  }
+  return c;
 }
 
 function mustTurn(room, p, phase) {
@@ -276,18 +290,18 @@ function applyBet(room, p, bet) {
   log(room, first ? T`${p.name} bets ${bet}.` : up ? T`${p.name} raises to ${bet}.` : T`${p.name} lowers to ${bet}.`);
 }
 
-function playerCard(room, p, betIn) {
+function playerCard(room, p, betIn, say) {
   mustTurn(room, p, 'play');
   const bet = betIn == null ? p.bet : toInt(betIn);
   validateBet(room, p, bet);
+  if (say && !canElvaroon(room, p)) fail(room.settings.elvaroon === false ? T`Elvaroon is turned off at this table.` : T`Elvaroon is only possible when you're at 11.`);
   applyBet(room, p, bet);
-  const c = drawCard(room);
+  const c = drawForElvaroon(room, p, say);
   if (c == null) {
     log(room, T`The deck is empty — ${p.name} stands.`);
     p.status = 'stood';
     return advanceTurn(room);
   }
-  if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
   giveCard(room, p, c);
 }
 function giveCard(room, p, c) {
@@ -360,16 +374,14 @@ function elvaroon(room, p, reject) {
     room.discard.push(c);
     log(room, T`Elvaroon! ${p.name} rejects an 11 and takes the next card.`);
     c = drawCard(room);
-    if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
   }
   if (p.id === room.bankerId) bankerGive(room, p, c); else giveCard(room, p, c);
 }
 
-function bankerCard(room, p) {
+function bankerCard(room, p, say) {
   mustTurn(room, p, 'banker');
-  const c = drawCard(room);
+  const c = drawForElvaroon(room, p, say);
   if (c == null) { log(room, T`The deck is empty — the banker stands.`); return finishRound(room); }
-  if (elvaroonOffer(room, p.hand, c)) { room.pending = { id: p.id, card: c }; return; }
   bankerGive(room, p, c);
 }
 function bankerGive(room, p, c) {
@@ -572,7 +584,7 @@ function act(room, p, body) {
     case 'setBanker': return setBanker(room, p, body.target);
     case 'settings': return changeSettings(room, p, body);
     case 'bank': return openBank(room, p, body.amount);
-    case 'card': return room.phase === 'banker' ? bankerCard(room, p) : playerCard(room, p, body.bet);
+    case 'card': return room.phase === 'banker' ? bankerCard(room, p, !!body.elvaroon) : playerCard(room, p, body.bet, !!body.elvaroon);
     case 'stand': return room.phase === 'banker' ? bankerStand(room, p) : playerStand(room, p, body.bet);
     case 'pass': return playerPass(room, p);
     case 'elvaroon': return elvaroon(room, p, !!body.reject);
@@ -621,6 +633,7 @@ function view(room, pid) {
       cards: me.hand,
       pending: room.pending && room.pending.id === pid ? room.pending.card : null,
       range: room.phase === 'play' && room.turnId === pid ? betRange(room, me) : null,
+      canElvaroon: canElvaroon(room, me) && room.turnId === pid && (room.phase === 'play' || room.phase === 'banker'),
       canResume: canResume(room, me), resumed: me.status === 'waiting' && !!me.resumed,
     };
   }

@@ -102,4 +102,8 @@ module.exports = {
   '{} changed their mind and will take another card.': '{0} שינה את דעתו וייקח עוד קלף.',
   'There is nothing to undo.': 'אין מה לבטל.',
   '{} stands after all.': '{0} בכל זאת עוצר.',
+  'Elvaroon is turned off at this table.': 'בשולחן הזה אין אלווארון.',
+  "Elvaroon is only possible when you're at 11.": 'אפשר להגיד אלווארון רק כשיש לך 11.',
+  '{} says Elvaroon.': '{0} אומר אלווארון.',
+  'Elvaroon! {} draws an 11 and throws it away.': 'אלווארון! {0} שלף 11 וזרק אותו.',
 };
