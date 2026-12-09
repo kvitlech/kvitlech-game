@@ -6,7 +6,13 @@
 <title>Kvitlech — play with friends</title>
 <meta name="description" content="Play Kvitlech, the traditional Hanukkah card game, with friends on any device. Play chips only.">
 <meta name="theme-color" content="#121a2b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='7' fill='%23f6eedb' stroke='%23b8862a' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='30' font-family='Georgia' font-weight='bold' text-anchor='middle' fill='%232a1d12'%3E21%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kvitlech">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -147,12 +153,19 @@
     transition:.25s;z-index:30;max-width:92vw;text-align:center;pointer-events:none}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #toast.ok{background:#16291f;border-color:#3d7a57;color:#d6ffe6}
+  #wake{position:fixed;left:0;right:0;top:0;z-index:25;display:none;align-items:center;justify-content:center;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#2a2412;border-bottom:1px solid #8a6d2a;color:#f6e3b0;font-weight:600;font-size:14px;text-align:center}
+  #wake.show{display:flex}
+  #wake .spin{width:14px;height:14px;border-radius:50%;border:2px solid #f6e3b0;border-right-color:transparent;animation:spin 0.8s linear infinite;flex:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .install-ico{width:22px;height:22px;border-radius:6px;vertical-align:-5px;margin-right:6px}
   @media(max-width:420px){.card.big{width:74px;height:108px;font-size:42px}.hero h1{font-size:44px}.seats{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
+<div id="wake"><span class="spin"></span><span>Waking up the game server… this can take up to a minute.</span></div>
 <script>
 'use strict';
 // ---------------------------------------------------------------- helpers
@@ -234,6 +247,58 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => { if (token) fetch('/ping').catch(()=>{}); }, 4 * 60 * 1000);
 // Refresh "offline for…" buttons now and then.
 setInterval(() => { if (S) render(); }, 4000);
+
+// ---------------------------------------------------------------- app install + waking server
+// A free server sleeps when nobody uses it. Check it is awake before talking to it,
+// and show a "waking up" bar if it takes more than a moment.
+let readyPromise = null;
+function serverReady(){
+  if (readyPromise) return readyPromise;
+  const bar = document.getElementById('wake');
+  const slow = setTimeout(() => bar.classList.add('show'), 1500);
+  readyPromise = (async () => {
+    for (;;) {
+      try {
+        const r = await fetch('/ping', { cache: 'no-store' });
+        const d = await r.json();
+        if (d && d.ok) break;
+      } catch {}
+      await new Promise(res => setTimeout(res, 2500));
+    }
+    clearTimeout(slow); bar.classList.remove('show');
+  })();
+  readyPromise.finally(() => setTimeout(() => { readyPromise = null; }, 60000));
+  return readyPromise;
+}
+serverReady();
+
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (screen === 'home') { screen = ''; render(); } });
+addEventListener('appinstalled', () => { installPrompt = null; toast('Kvitlech is on your home screen.', true); if (screen === 'home') { screen = ''; render(); } });
+async function install(){
+  if (installPrompt) {
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch {}
+    installPrompt = null; screen = ''; return render();
+  }
+  openModal(installHelpHtml());
+}
+function installHelpHtml(){
+  const ios = `<h3>iPhone / iPad</h3><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow up).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>`;
+  const android = `<h3>Android</h3><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>`;
+  const pc = `<h3>Computer</h3><ol><li>In Chrome or Edge, click the install icon at the right end of the address bar.</li><li>Or open the <b>⋮</b> menu and choose <b>Install Kvitlech</b>.</li></ol>`;
+  return `<h2>Put Kvitlech on your home screen</h2>
+    <p class="muted">It opens full screen like a normal app. Nothing to download from a store, and it's free.</p>
+    ${isIOS ? ios + android : android + ios}${pc}
+    <button class="btn full" data-act="closeModal">Got it</button>`;
+}
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  // A newer version of the game was downloaded in the background: use it now if nobody is mid-game.
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'kv-updated' && !token) location.reload(); });
+}
 
 // ---------------------------------------------------------------- pieces
 function cardHtml(v, size, isNew){
@@ -365,6 +430,7 @@ function homeHtml(){
       `}
     </div>
     <div class="center"><button class="link" data-act="rules">How to play</button></div>
+    ${isStandalone() ? '' : `<div class="center"><button class="btn alt" data-act="install"><img class="install-ico" src="/icon-192.png" alt="">${installPrompt ? 'Install the app' : 'Add to home screen'}</button></div>`}
   </div>`;
 }
 
@@ -650,6 +716,7 @@ async function enter(kind){
   }
   if (busy) return; busy = true;
   try {
+    await serverReady();
     const res = kind === 'create' ? await api('create', { name }) : await api('join', { room, name });
     code = res.room; token = res.token;
     store.set('kv_tok_' + code, token);
@@ -681,6 +748,7 @@ document.addEventListener('click', e => {
     case 'join': return enter('join');
     case 'newtable': code = ''; history.replaceState(null, '', '/'); screen = ''; return render();
     case 'rules': return openModal(rulesHtml());
+    case 'install': return install();
     case 'closeModal': return closeModal();
     case 'settingsModal': return openModal(settingsModalHtml());
     case 'chipsModal': return openModal(chipsModalHtml());

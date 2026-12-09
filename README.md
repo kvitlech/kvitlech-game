@@ -53,3 +53,16 @@ Edit or re-upload a file on GitHub (open the file and click the pencil, or **Add
 - Extra chips each player has taken are shown next to their name.
 
 Choices I made where the rules didn't say: even-money payouts, the banker also wins with a natural (and then beats every open bet), and up to 8 players per table. If someone disconnects on their turn, the others can skip them after 20 seconds. The host can always skip.
+
+## Install it like an app (free)
+
+The game can be added to a phone or computer home screen and opens full screen like a normal app.
+On the home page, tap **Add to home screen** (or **Install the app**) and follow the steps.
+
+- `public/manifest.webmanifest` tells phones the game's name, colors and icon.
+- `public/sw.js` keeps a copy of the game page on the device, so the app opens instantly.
+  If the free server is asleep, a "Waking up the game server…" bar shows until it answers.
+- `public/icon-*.png`, `apple-touch-icon.png` and `favicon-32.png` are the gold-chip icons.
+
+To keep the free server from sleeping at all, set up a free pinger (for example cron-job.org)
+that opens `https://YOUR-APP.onrender.com/ping` every 10 minutes.
