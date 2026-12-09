@@ -97,4 +97,9 @@ module.exports = {
   'The host shared the evening summary.': 'המארח שיתף את סיכום הערב.',
   'Pick a friend to invite.': 'נא לבחור חבר להזמנה.',
   'You already invited them — wait a few seconds.': 'כבר שלחת הזמנה — חכו כמה שניות.',
+  "You haven't stood.": 'עוד לא עצרת.',
+  'Too late — the banker has started playing.': 'מאוחר מדי — הבנקאי כבר התחיל לשחק.',
+  '{} changed their mind and will take another card.': '{0} שינה את דעתו וייקח עוד קלף.',
+  'There is nothing to undo.': 'אין מה לבטל.',
+  '{} stands after all.': '{0} בכל זאת עוצר.',
 };

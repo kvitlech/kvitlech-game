@@ -157,6 +157,12 @@
   .st.good{color:var(--win)} .st.bad{color:var(--lose)} .st.hot{color:var(--gold)}
   .total{margin-top:10px;font:700 18px var(--sans);text-align:center}
   .total span{color:var(--muted);font-weight:500;font-size:14px}
+  .total .opts{display:inline-flex;gap:6px;vertical-align:middle;margin-inline-start:6px}
+  .total .opt{display:inline-block;min-width:38px;padding:3px 8px;border-radius:9px;border:1px solid var(--line);color:var(--ink);font:700 17px var(--sans)}
+  .total .opt.best{background:var(--gold);border-color:var(--gold);color:#2a1d12}
+  .total .opt.over{color:var(--muted);text-decoration:line-through;opacity:.7}
+  .total .hint{display:block;margin-top:6px;font-size:13px}
+  .card.pending{outline:3px dashed var(--gold);outline-offset:4px}
 
   .turn-banner{font:900 26px var(--serif);color:var(--gold);margin-bottom:4px}
   .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 8px}
@@ -406,16 +412,18 @@ function cardHtml(v, size, isNew){
   const cls = 'card' + (size ? ' ' + size : '') + (isNew ? ' new' : '');
   if (v == null) return `<span class="${cls} back"></span>`;
   const fr = (v === 2 || v === 11) ? ' framed' : '';
-  return `<span class="${cls}${fr}"><b>${v}</b>${v===12?'<span class="sub">12 · 10 · 9</span>':''}</span>`;
+  return `<span class="${cls}${fr}"><b>${v}</b>${v===12?'<span class="sub">12 · 10 · 9</span>':fr?`<span class="sub">${L('HEAD', 'ראש')}</span>`:''}</span>`;
 }
 function totalText(cards){
   if (!cards.length) return '';
-  const all = totals(cards), ok = all.filter(t => t <= 21);
-  if (!ok.length) return L('Over 21', 'מעל 21');
-  const b = Math.max(...ok);
-  const others = ok.filter(t => t !== b).reverse();
-  return L(`Total ${b}`, `סה"כ ${b}`) + (others.length ? ` <span>(${L('or', 'או')} ${others.join(', ')})</span>` : '');
+  const all = totals(cards).slice().reverse(), b = best(cards);
+  if (!cards.includes(12)) return b == null ? L(`Total ${all[0]} — over 21`, `סה"כ ${all[0]} — מעל 21`) : L(`Total ${b}`, `סה"כ ${b}`);
+  // With a queen (12 = 12, 10 or 9) show every total; the best one is highlighted.
+  const opts = all.map(t => `<span class="opt ${t === b ? 'best' : ''} ${t > 21 ? 'over' : ''}">${t}</span>`).join('');
+  return `${L('Total', 'סה"כ')}<span class="opts ltr">${opts}</span>` +
+    (b == null ? `<span class="hint">${L('Over 21', 'מעל 21')}</span>` : `<span class="hint">${L('The 12 counts as 12, 10 or 9 — the game uses the best one for you.', 'ה-12 נחשב 12, 10 או 9 — המשחק בוחר את הכי טוב בשבילך.')}</span>`);
 }
+const bestText = cards => { const b = best(cards); return b == null ? L('over 21', 'מעל 21') : L(`total ${b}`, `סה"כ ${b}`); };
 const P = id => S.players.find(p => p.id === id);
 const me = () => P(S.you);
 const isHost = () => S.hostId === S.you;
@@ -779,11 +787,13 @@ function tableRegions(){
   // my hand
   let mine = '';
   const cards = S.me ? S.me.cards : [];
+  const pend = S.me ? S.me.pending : null;
   if (S.phase !== 'bank') {
     if (cards.length) {
+      const shownCards = pend != null ? [...cards, pend] : cards;
       mine = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">${L('Your cards', 'הקלפים שלך')}</h3><span class="muted small">${L('only you can see these', 'רק את/ה רואה אותם')}</span></div>
-        <div class="hand ltr">${cards.map((c,i) => cardHtml(c,'big', newCard && i===cards.length-1)).join('')}</div>
-        <div class="total">${totalText(cards)}</div></div>`;
+        <div class="hand ltr">${cards.map((c,i) => cardHtml(c,'big', newCard && pend == null && i===cards.length-1)).join('')}${pend != null ? cardHtml(pend, 'big pending', true) : ''}</div>
+        <div class="total">${totalText(shownCards)}</div></div>`;
     } else if (S.phase !== 'results') {
       mine = `<div class="panel center muted">${m.note === 'joins next round' ? L('You joined mid-round — you\'ll be dealt in next round.', 'הצטרפת באמצע סיבוב — תקבל/י קלפים בסיבוב הבא.') : L('You\'re not in this round.', 'את/ה לא בסיבוב הזה.')}</div>`;
     }
@@ -820,17 +830,24 @@ function resultsHtml(){
 }
 
 function elvaroonHtml(card){
-  const cards = S.me.cards;
-  const keepTxt = totalText([...cards, card]).replace(/<[^>]+>/g,'');
+  const keepTxt = bestText([...S.me.cards, card]);
   return `<div class="panel actions center">
-      <div class="turn-banner">${L('Elvaroon!', 'אלווארון!')}</div>${timerHtml()}
-      <p style="margin:0 0 12px">${L("You're at 11 and drew another 11. You may reject it and take the next card instead.", 'יש לך 11 ושלפת עוד 11. אפשר לדחות אותו ולקחת את הקלף הבא במקומו.')}</p>
-      <div class="hand" style="min-height:0;margin-bottom:12px">${cardHtml(card,'big',true)}</div>
+      <div class="turn-banner">${L('You drew an 11', 'שלפת 11')}</div>${timerHtml()}
+      <p class="muted" style="margin:0 0 12px">${L('It is in your hand (with the dashed frame). Use Elvaroon to send it back and take the next card — or keep it.', 'הוא נמצא ביד שלך (עם המסגרת המקווקוות). אפשר ללחוץ „אלווארון” כדי להחזיר אותו ולקחת את הקלף הבא — או לשמור אותו.')}</p>
       <div class="row">
-        <button class="btn alt" data-act="elv-keep">${L('Keep it', 'לשמור')} (${keepTxt})</button>
-        <button class="btn" data-act="elv-reject">${L('Reject — take the next card', 'לדחות — לקחת את הקלף הבא')}</button>
+        <button class="btn" data-act="elv-reject">🔄 ${L('Elvaroon', 'אלווארון')}</button>
+        <button class="btn alt" data-act="elv-keep">${L('Keep the 11', 'לשמור את ה-11')} (${keepTxt})</button>
       </div>
     </div>`;
+}
+function resumeHtml(){
+  const m = S.me;
+  if (!m) return '';
+  if (m.resumed) return `<div class="note center" style="margin-top:10px">${L("You'll get another turn before the banker plays.", 'תקבל/י עוד תור לפני שהבנקאי משחק.')}
+    <div style="margin-top:8px"><button class="btn alt sm" data-act="standAgain">${L('Stand after all', 'בכל זאת לעצור')}</button></div></div>`;
+  if (m.canResume) return `<div class="center" style="margin-top:10px"><button class="btn alt" data-act="resume">🔁 ${L('Changed my mind — take another card', 'שיניתי את דעתי — עוד קלף')}</button>
+    <p class="muted small" style="margin:6px 0 0">${L("Possible until the banker takes a card.", 'אפשר עד שהבנקאי לוקח קלף.')}</p></div>`;
+  return '';
 }
 
 function actionsHtml(){
@@ -889,7 +906,7 @@ function actionsHtml(){
         </div>
         ${cur ? '' : `<div class="center"><button class="link" data-act="pass">${L('Sit out this round', 'לא לשחק בסיבוב הזה')}</button></div>`}`);
     }
-    return wrap(`<p class="center" style="margin:4px 0 10px">${turnP ? L(`<b>${esc(turnP.name)}</b> is playing…`, `<b>${esc(turnP.name)}</b> משחק…`) : L('Dealing…', 'מחלקים…')}</p><div class="center">${skipBtn(turnP)}</div>`) + rebuyBtnWrap();
+    return wrap(`<p class="center" style="margin:4px 0 10px">${turnP ? L(`<b>${esc(turnP.name)}</b> is playing…`, `<b>${esc(turnP.name)}</b> משחק…`) : L('Dealing…', 'מחלקים…')}</p><div class="center">${skipBtn(turnP)}</div>${resumeHtml()}`) + rebuyBtnWrap();
   }
 
   if (S.phase === 'banker') {
@@ -902,7 +919,7 @@ function actionsHtml(){
     const bc = banker?.cards || [];
     const shown = bc.length > 1 ? `<div class="hand ltr" style="min-height:0;margin:0 0 6px">${bc.map((c, i) => cardHtml(c, '', newMinis[banker.id] && i >= bc.length - newMinis[banker.id])).join('')}</div>
       <p class="center muted small" style="margin:0 0 8px">${L(`Showing ${bc.slice(1).join(' + ')} + a secret card`, `גלוי: ${bc.slice(1).join(' + ')} + קלף סודי`)}</p>` : '';
-    return wrap(`<p class="center" style="margin:4px 0 10px">${L(`<b>${esc(banker?.name||'')}</b> (banker) is playing…`, `<b>${esc(banker?.name||'')}</b> (הבנקאי) משחק…`)}</p>${shown}<div class="center">${skipBtn(banker)}</div>`) + rebuyBtnWrap();
+    return wrap(`<p class="center" style="margin:4px 0 10px">${L(`<b>${esc(banker?.name||'')}</b> (banker) is playing…`, `<b>${esc(banker?.name||'')}</b> (הבנקאי) משחק…`)}</p>${shown}<div class="center">${skipBtn(banker)}</div>${resumeHtml()}`) + rebuyBtnWrap();
   }
 
   if (S.phase === 'results') {
@@ -930,7 +947,7 @@ function logHtml(){
 function rulesHtml(){
   if (lang === 'he') return `<h2>איך משחקים</h2>
     <ul>
-      <li><b>החפיסה:</b> 24 קלפים — שניים מכל מספר מ-1 עד 12. לקלפי ה-2 וה-11 יש מסגרת מיוחדת.</li>
+      <li><b>החפיסה:</b> 24 קלפים — שניים מכל מספר מ-1 עד 12. לקלפי ה-2 וה-11 יש מסגרת מיוחדת, וקוראים להם „ראש”.</li>
       <li><b>המטרה:</b> להגיע קרוב יותר ל-21 מהבנקאי, בלי לעבור את 21.</li>
       <li><b>הבנקאי</b> שם ז'יטונים בבנק. כל השאר משחקים מול הבנק, אחד אחרי השני, החל מהשחקן שמימין לבנקאי.</li>
       <li><b>כל הקלפים סודיים.</b> כל אחד מתחיל עם קלף אחד שרק הוא רואה, וכל קלף אחר כך מחולק באותה צורה.</li>
@@ -939,8 +956,9 @@ function rulesHtml(){
       <li><b>גבול הבנק:</b> כל ההימורים בשולחן ביחד לא יכולים להיות יותר ממה שיש בבנק.</li>
       <li><b>מעל 21</b> — מפסידים את ההימור מיד. <b>בדיוק 21</b> — מקבלים תשלום מיד.</li>
       <li><b>12</b> נחשב 12, 10 או 9 — המשחק בוחר את מה שהכי טוב לך.</li>
-      <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך ממוסגרים (2 ו-11), או שני קלפי 12 — ניצחת מיד.</li>
-      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו. המארח יכול לכבות את החוק הזה.</li>
+      <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך הם „ראש” (2 או 11), או שני קלפי 12 — ניצחת מיד.</li>
+      <li><b>אלווארון:</b> אם יש לך 11 ושלפת 11, אפשר לדחות אותו ולקחת את הקלף הבא במקומו. המשחק לא עושה את זה לבד: ה-11 מופיע ביד שלך, ואם רוצים — לוחצים על כפתור „אלווארון”. המארח יכול לכבות את החוק הזה.</li>
+      <li><b>שינית את דעתך?</b> אחרי שעצרת, אפשר עדיין לקחת עוד קלף כל עוד הבנקאי לא לקח קלף.</li>
       <li><b>הבנקאי משחק אחרון.</b> הקלף הראשון של הבנקאי סודי, אבל כל קלף שהוא לוקח אחריו גלוי לכולם. הבנקאי יכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
       <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
@@ -950,7 +968,7 @@ function rulesHtml(){
     <button class="btn full" data-act="closeModal">הבנתי</button>`;
   return `<h2>How to play</h2>
     <ul>
-      <li><b>The deck:</b> 24 cards — two each of 1 to 12. The 2s and 11s have a fancy frame.</li>
+      <li><b>The deck:</b> 24 cards — two each of 1 to 12. The 2s and 11s have a fancy frame and are called “Heads”.</li>
       <li><b>The goal:</b> get closer to 21 than the banker without going over.</li>
       <li><b>The banker</b> puts chips in the bank. Everyone else plays against the bank, one at a time, starting to the banker's right.</li>
       <li><b>All cards are secret.</b> Everyone starts with one card that only they can see, and every card after that is dealt the same way.</li>
@@ -959,8 +977,9 @@ function rulesHtml(){
       <li><b>The bank limit:</b> all the bets on the table together can't be more than the bank.</li>
       <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
       <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
-      <li><b>Natural:</b> if your first two cards are both framed (2s and 11s), or two 12s, you win at once.</li>
-      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead. The host can turn this rule off.</li>
+      <li><b>Natural:</b> if your first two cards are both Heads (2s and 11s), or two 12s, you win at once.</li>
+      <li><b>Elvaroon:</b> if you're at 11 and draw an 11, you may reject it and take the next card instead. The game never does this on its own: the 11 shows in your hand and you press the Elvaroon button if you want it. The host can turn this rule off.</li>
+      <li><b>Changed your mind?</b> After you stand, you can still take another card as long as the banker hasn't taken a card yet.</li>
       <li><b>The banker plays last.</b> The banker's first card stays secret, but every card the banker takes after it is shown to everyone. The banker can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
       <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>
@@ -1080,6 +1099,8 @@ document.addEventListener('click', e => {
     case 'forget': friends = friends.filter(f => f.uid !== el.dataset.uid); store.set('kv_friends', JSON.stringify(friends)); return openModal(inviteHtml());
     case 'acceptInvite': return acceptInvite(el.dataset.room);
     case 'emoji': return sendChat(el.dataset.e);
+    case 'resume': return act('resume');
+    case 'standAgain': return act('standAgain');
     case 'saveRulesAs': {
       const name = (document.getElementById('rules-name')?.value || '').trim();
       if (!name) { toast(L('Give these rules a name.', 'נא לתת שם לחוקים.')); return; }

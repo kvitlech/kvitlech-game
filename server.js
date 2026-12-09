@@ -201,7 +201,7 @@ function startRound(room) {
   for (const p of room.players) {
     p.hand = []; p.bet = 0; p.paid = 0; p.note = ''; p.roundStart = p.chips;
     if (p.id === b.id) p.status = 'banker';
-    else if (p.chips > 0) p.status = 'waiting';
+    else if (p.chips > 0) { p.status = 'waiting'; p.resumed = false; }
     else { p.status = 'out'; p.note = 'no chips'; }
   }
   // Everyone in the round gets one secret card, starting to the banker's right.
@@ -217,13 +217,13 @@ function advanceTurn(room) {
   for (const p of seatsAfter(room, b.id)) {
     if (p.status !== 'waiting') continue;
     const cap = betCap(room, p);
-    if (cap < 1) {
+    if (cap < 1 && p.bet === 0) {
       p.status = 'out';
       p.note = p.chips < 1 ? 'no chips' : 'bank fully covered';
       log(room, p.chips < 1 ? T`${p.name} sits out — no chips.` : T`${p.name} sits out — the bank is fully covered.`);
       continue;
     }
-    p.status = 'playing';
+    p.status = 'playing'; p.resumed = false;
     room.turnId = p.id;
     return;
   }
@@ -323,6 +323,26 @@ function playerStand(room, p, betIn) {
   p.status = 'stood';
   log(room, T`${p.name} stands.`);
   advanceTurn(room);
+}
+// Changed your mind after standing? Allowed until the banker takes a card.
+function canResume(room, p) {
+  if (!p || p.status !== 'stood' || p.id === room.bankerId) return false;
+  if (room.phase === 'play') return true;
+  const b = bankerOf(room);
+  return room.phase === 'banker' && !!b && b.hand.length === 1 && !room.pending;
+}
+function resume(room, p) {
+  if (p.status !== 'stood') fail(T`You haven't stood.`);
+  if (!canResume(room, p)) fail(T`Too late — the banker has started playing.`);
+  p.status = 'waiting'; p.resumed = true;
+  log(room, T`${p.name} changed their mind and will take another card.`);
+  if (room.phase === 'banker') { room.phase = 'play'; room.turnId = null; advanceTurn(room); }
+}
+function standAgain(room, p) {
+  if (p.status !== 'waiting' || !p.resumed) fail(T`There is nothing to undo.`);
+  p.status = 'stood'; p.resumed = false;
+  log(room, T`${p.name} stands after all.`);
+  if (!room.players.some((x) => x.status === 'playing')) advanceTurn(room);
 }
 function playerPass(room, p) {
   mustTurn(room, p, 'play');
@@ -556,6 +576,8 @@ function act(room, p, body) {
     case 'stand': return room.phase === 'banker' ? bankerStand(room, p) : playerStand(room, p, body.bet);
     case 'pass': return playerPass(room, p);
     case 'elvaroon': return elvaroon(room, p, !!body.reject);
+    case 'resume': return resume(room, p);
+    case 'standAgain': return standAgain(room, p);
     case 'next': return nextRound(room, p);
     case 'closeBank': return closeBank(room, p);
     case 'setChips': return setChips(room, p, body.chips);
@@ -599,6 +621,7 @@ function view(room, pid) {
       cards: me.hand,
       pending: room.pending && room.pending.id === pid ? room.pending.card : null,
       range: room.phase === 'play' && room.turnId === pid ? betRange(room, me) : null,
+      canResume: canResume(room, me), resumed: me.status === 'waiting' && !!me.resumed,
     };
   }
   return v;
