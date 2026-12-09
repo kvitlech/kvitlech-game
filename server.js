@@ -88,7 +88,6 @@ function createRoom() {
       startChips: 100, maxBet: 0,            // maxBet 0 = no limit
       raiseMode: 'any', raiseStep: 2,        // 'any' | 'limit' | 'none'
       lowerMode: 'none', lowerStep: 1,       // 'none' | 'any' | 'limit'
-      topUp: 'anytime',                      // 'anytime' | 'whenOut' | 'off'
     },
     clients: new Set(), lastActive: Date.now(),
   };
@@ -141,7 +140,7 @@ function addPlayer(room, rawName) {
   if (room.players.length >= MAX_PLAYERS) fail(T`This table is full (${MAX_PLAYERS} players).`);
   const p = {
     id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(16).toString('hex'),
-    name: cleanName(room, rawName), chips: room.settings.startChips, taken: 0,
+    name: cleanName(room, rawName), chips: room.settings.startChips, taken: 0, custom: false,
     conns: 0, offlineSince: Date.now(), hand: [], bet: 0, paid: 0, roundStart: 0,
     status: 'out', note: room.phase === 'lobby' ? '' : 'joins next round',
   };
@@ -419,22 +418,24 @@ function closeBank(room, actor) {
   if (actor.id !== room.bankerId) fail(T`Only the banker can do that.`);
   passBanker(room, room.phase === 'bank' ? T`${actor.name} doesn't want to bank.` : T`${actor.name} closes the bank.`);
 }
-function takeChips(room, p, amountIn) {
-  const mode = room.settings.topUp;
-  if (mode === 'off') fail(T`Taking more chips is turned off at this table.`);
-  if (OPEN.has(p.status)) fail(T`Wait until your hand is over.`);
-  let amount;
-  if (mode === 'whenOut') {
-    if (p.chips > 0) fail(T`At this table you can take more chips only when you run out.`);
-    if (p.id === room.bankerId && room.bank > 0) fail(T`You still have chips in the bank.`);
-    amount = room.settings.startChips;
-  } else {
-    amount = toInt(amountIn);
-    if (!(amount >= 1 && amount <= 100000)) fail(T`Choose between 1 and 100,000 chips.`);
+// Only the host decides how many chips each player has (between rounds).
+function setChips(room, actor, map) {
+  if (actor.id !== room.hostId) fail(T`Only the host can set players' chips.`);
+  if (room.phase === 'play' || room.phase === 'banker') fail(T`You can change chips between rounds.`);
+  if (!map || typeof map !== 'object') fail(T`Pick a player.`);
+  const changes = [];
+  for (const [id, v] of Object.entries(map)) {
+    const p = getPlayer(room, id);
+    if (!p) continue;
+    const n = toInt(v);
+    if (!(n >= 0 && n <= 1000000)) fail(T`Chips must be between 0 and 1,000,000.`);
+    if (n !== p.chips) changes.push([p, n]);
   }
-  p.chips += amount;
-  p.taken += amount;
-  log(room, T`${p.name} takes ${amount} more chips.`);
+  for (const [p, n] of changes) {
+    const was = p.chips;
+    p.chips = n; p.custom = true;
+    log(room, T`The host set ${p.name}'s chips to ${n} (was ${was}).`);
+  }
 }
 function skip(room, actor) {
   let target = null;
@@ -482,10 +483,10 @@ function changeSettings(room, actor, body) {
   if (s.raiseMode === 'limit' && body.raiseStep != null) s.raiseStep = num(body.raiseStep, 1, 100000, T`The raise limit must be at least 1 chip.`);
   if (body.lowerMode != null) { if (!['none', 'any', 'limit'].includes(body.lowerMode)) fail(T`Bad lowering rule.`); s.lowerMode = body.lowerMode; }
   if (s.lowerMode === 'limit' && body.lowerStep != null) s.lowerStep = num(body.lowerStep, 1, 100000, T`The lowering limit must be at least 1 chip.`);
-  if (body.topUp != null) { if (!['anytime', 'whenOut', 'off'].includes(body.topUp)) fail(T`Bad chips rule.`); s.topUp = body.topUp; }
   const chipsChanged = s.startChips !== room.settings.startChips;
   room.settings = s;
-  if (room.phase === 'lobby' && chipsChanged) for (const p of room.players) p.chips = s.startChips;
+  // Players the host gave their own amount keep it.
+  if (room.phase === 'lobby' && chipsChanged) for (const p of room.players) if (!p.custom) p.chips = s.startChips;
   log(room, T`The host updated the table rules.`);
 }
 
@@ -501,8 +502,7 @@ function act(room, p, body) {
     case 'elvaroon': return elvaroon(room, p, !!body.reject);
     case 'next': return nextRound(room, p);
     case 'closeBank': return closeBank(room, p);
-    case 'rebuy':
-    case 'chips': return takeChips(room, p, body.amount);
+    case 'setChips': return setChips(room, p, body.chips);
     case 'skip': return skip(room, p);
     case 'remove': return removePlayer(room, p, body.target);
     default: fail(T`Unknown action.`);

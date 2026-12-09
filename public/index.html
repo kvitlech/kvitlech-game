@@ -237,7 +237,6 @@ function rulesSummary(s){
     s.maxBet ? L(`Max bet ${s.maxBet}`, `הימור מקסימלי ${s.maxBet}`) : L('No max bet', 'בלי הגבלת הימור'),
     s.raiseMode === 'none' ? L('No raising', 'בלי העלאה') : s.raiseMode === 'limit' ? L(`Raise up to ${s.raiseStep} per card`, `העלאה עד ${s.raiseStep} לכל קלף`) : L('Raise any amount', 'העלאה בכל סכום'),
     s.lowerMode === 'none' ? L('No lowering', 'בלי הורדה') : s.lowerMode === 'limit' ? L(`Lower up to ${s.lowerStep} per card`, `הורדה עד ${s.lowerStep} לכל קלף`) : L('Lower any amount', 'הורדה בכל סכום'),
-    s.topUp === 'anytime' ? L('Take chips any time', "לקיחת ז'יטונים בכל זמן") : s.topUp === 'whenOut' ? L('Refill when out of chips', "מילוי כשנגמרים הז'יטונים") : L('No extra chips', "בלי ז'יטונים נוספים"),
   ].join(' · ');
 }
 
@@ -378,18 +377,13 @@ function skipBtn(target){
   if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${L(`${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.`, `נראה ש${esc(target.name)} לא מחובר. אם לא יחזור בקרוב, אפשר יהיה לדלג עליו.`)}</p>`;
   return `<button class="btn alt sm" data-act="skip">${L(`Skip ${esc(target.name)}`, `לדלג על ${esc(target.name)}`)}${off ? L(' (offline)', ' (לא מחובר)') : ''}</button>`;
 }
-function canTakeChips(){
-  const m = me();
-  return !!m && S.settings.topUp === 'anytime' && S.phase !== 'lobby' && !['playing','stood'].includes(m.status);
-}
 function rebuyBtn(){
   const m = me();
   if (!m || m.chips > 0 || S.phase === 'lobby') return '';
   if (['playing','stood'].includes(m.status)) return '';
-  if (S.settings.topUp === 'off') return `<div class="note">${L("You're out of chips, and taking more is turned off at this table.", "נגמרו לך הז'יטונים, ובשולחן הזה אי אפשר לקחת עוד.")}</div>`;
-  if (S.settings.topUp === 'anytime') return `<div class="note">${L("You're out of chips.", "נגמרו לך הז'יטונים.")} <button class="btn sm" data-act="chipsModal" style="margin-inline-start:6px">${L('Take more chips', "לקחת עוד ז'יטונים")}</button></div>`;
   if (isBanker() && S.bank > 0) return '';
-  return `<div class="note">${L("You're out of chips.", "נגמרו לך הז'יטונים.")} <button class="btn sm" data-act="rebuy" style="margin-inline-start:6px">${L(`Take a fresh ${S.settings.startChips}`, `לקחת ${S.settings.startChips} חדשים`)}</button></div>`;
+  if (isHost()) return `<div class="note">${L("You're out of chips.", "נגמרו לך הז'יטונים.")} <button class="btn sm" data-act="chipsModal" style="margin-inline-start:6px">${L("Players' chips", "ז'יטונים לשחקנים")}</button></div>`;
+  return `<div class="note">${L("You're out of chips. Only the host can give you more.", "נגמרו לך הז'יטונים. רק המארח יכול לתת לך עוד.")}</div>`;
 }
 function hostBankerRow(){
   if (!isHost() || (S.phase !== 'bank' && S.phase !== 'results')) return '';
@@ -408,7 +402,7 @@ function settingsModalHtml(){
   const upTo = L('up to', 'עד'), chips = L('chips', "ז'יטונים");
   return `<h2>${L('Table rules', 'חוקי השולחן')}</h2>
     <p class="muted small" style="margin-top:0">${L('Only you (the host) can change these. Everyone sees them at the top of the table.', 'רק את/ה (המארח) יכול לשנות אותם. כולם רואים אותם בראש השולחן.')}</p>
-    ${lobby ? `<div class="field"><label for="st-start">${L('Everyone starts with', "כל אחד מתחיל עם")}</label><input id="st-start" type="number" inputmode="numeric" min="10" max="100000" value="${s.startChips}"></div>` : ''}
+    ${lobby ? `<div class="field"><label for="st-start">${L('Starting chips', "ז'יטוני פתיחה")}</label><input id="st-start" type="number" inputmode="numeric" min="10" max="100000" value="${s.startChips}"><small>${L("For everyone you haven't given their own amount. Set each player's chips with “Players' chips”.", "לכל מי שלא קבעת לו סכום משלו. לכל שחקן בנפרד — בכפתור „ז'יטונים לשחקנים”.")}</small></div>` : ''}
     <div class="field"><label for="st-max">${L('Max bet per player', 'הימור מקסימלי לשחקן')}</label>
       <input id="st-max" type="number" inputmode="numeric" min="1" placeholder="${L('No limit', 'בלי הגבלה')}" value="${s.maxBet || ''}">
       <small>${L('The most one player can have bet on a hand. Leave empty for no limit.', 'הכי הרבה ששחקן אחד יכול להמר על יד. ריק = בלי הגבלה.')}</small></div>
@@ -419,17 +413,20 @@ function settingsModalHtml(){
       <div class="row"><select id="st-lower" data-toggle="st-lower-w">${opt('none',s.lowerMode,no)}${opt('limit',s.lowerMode,lim)}${opt('any',s.lowerMode,any)}</select>
       <span id="st-lower-w" class="row" style="gap:8px" ${s.lowerMode==='limit'?'':'hidden'}>${upTo} <input id="st-lower-step" type="number" inputmode="numeric" min="1" value="${s.lowerStep}"> ${chips}</span></div>
       <small>${L('Bets never go below 1.', 'הימור אף פעם לא יורד מתחת ל-1.')}</small></div>
-    <div class="field"><label for="st-topup">${L('Taking more chips', "לקיחת ז'יטונים נוספים")}</label>
-      <select id="st-topup">${opt('anytime',s.topUp,L('Any amount, any time (between hands)', 'כל סכום, בכל זמן (בין ידיים)'))}${opt('whenOut',s.topUp,L(`Only when out — a fresh ${s.startChips}`, `רק כשנגמרים — ${s.startChips} חדשים`))}${opt('off',s.topUp,no)}</select></div>
     ${locked ? `<div class="note" style="margin-bottom:12px">${L('A round is being played. You can save changes once it ends.', 'סיבוב משוחק עכשיו. אפשר לשמור שינויים כשהוא ייגמר.')}</div>` : ''}
     <div class="row"><button class="btn" data-act="saveSettings" ${locked?'disabled':''}>${L('Save rules', 'שמירת החוקים')}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
 }
+function canEditChips(){ return isHost() && ['lobby','bank','results'].includes(S.phase); }
 function chipsModalHtml(){
-  return `<h2>${L('Take more chips', "לקחת עוד ז'יטונים")}</h2>
-    <p class="muted" style="margin-top:0">${L('Play chips only. Everyone can see how many extra chips each player has taken.', "ז'יטונים למשחק בלבד. כולם רואים כמה ז'יטונים נוספים כל שחקן לקח.")}</p>
-    <div class="field"><label for="tk-amt">${L('How many?', 'כמה?')}</label><input id="tk-amt" type="number" inputmode="numeric" min="1" max="100000" value="${S.settings.startChips}"></div>
-    <div class="quick" style="justify-content:flex-start">${[10,50,100,500,1000].map(n => `<button class="btn alt sm" data-act="tkset" data-v="${n}">${n}</button>`).join('')}</div>
-    <div class="row"><button class="btn" data-act="takeChips">${L('Take chips', "לקחת ז'יטונים")}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
+  const rows = S.players.map(p => `<div class="row" style="margin-bottom:8px;flex-wrap:nowrap">
+      <span class="grow" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}${p.id===S.bankerId?` <span class="tag gold">${L('banker', 'בנקאי')}</span>`:''}</span>
+      <input type="number" inputmode="numeric" min="0" max="1000000" data-pid="${p.id}" value="${p.chips}" style="width:120px;flex:none">
+    </div>`).join('');
+  return `<h2>${L("Players' chips", "ז'יטונים לשחקנים")}</h2>
+    <p class="muted" style="margin-top:0">${L('As the host, you decide how many chips each player has. You can change it before the game and between rounds. Everyone sees the change in table talk.', "בתור המארח, את/ה קובע/ת כמה ז'יטונים יש לכל שחקן. אפשר לשנות לפני המשחק ובין סיבובים. כולם רואים את השינוי ב„מה קורה בשולחן”.")}</p>
+    ${S.phase==='results' && S.bank > 0 ? `<p class="muted small">${L(`The bank's ${S.bank} chips aren't included — they go back to the banker when the bank closes.`, `${S.bank} הז'יטונים שבבנק לא כלולים — הם חוזרים לבנקאי כשהבנק נסגר.`)}</p>` : ''}
+    ${rows}
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="saveChips">${L('Save', 'שמירה')}</button><button class="btn alt" data-act="closeModal">${L('Cancel', 'ביטול')}</button></div>`;
 }
 
 // ---------------------------------------------------------------- screens
@@ -471,7 +468,7 @@ function topbarHtml(){
     <div class="brand">${L('Kvitlech', 'קוויטלעך')}</div>
     <div class="row" style="gap:6px">
       ${connected ? '' : `<span class="pill warn">${L('Reconnecting…', 'מתחבר מחדש…')}</span>`}
-      ${canTakeChips() ? `<button class="pill" data-act="chipsModal" title="${L('Take more chips', "לקחת עוד ז'יטונים")}">${L('+ Chips', "+ ז'יטונים")}</button>` : ''}
+      ${canEditChips() && S.phase !== 'lobby' ? `<button class="pill" data-act="chipsModal" title="${L("Players' chips", "ז'יטונים לשחקנים")}">${L('± Chips', "± ז'יטונים")}</button>` : ''}
       ${isHost() ? `<button class="pill" data-act="settingsModal" title="${L('Table rules', 'חוקי השולחן')}">${L('⚙ Rules', '⚙ חוקים')}</button>` : ''}
       <button class="pill" data-act="share" title="${L('Invite friends', 'להזמין חברים')}">${L('Table', 'שולחן')} <span class="ltr">${esc(S.code)}</span> ⤴</button>
       ${langBtn(true)}
@@ -486,6 +483,7 @@ function lobbyRegions(){
       <span class="dot ${p.online?'on':''}"></span>
       <span class="nm">${esc(p.name)}${p.id===S.you?` <span class="muted">${L('(you)', '(את/ה)')}</span>`:''}</span>
       ${p.id===S.hostId?`<span class="tag gold">${L('host', 'מארח')}</span>`:''}
+      <span class="muted small" style="white-space:nowrap"><span class="chip-ico"></span>${p.chips}</span>
       ${host && p.id!==S.you ? `<button class="btn alt sm" data-act="kick" data-id="${p.id}">${L('Remove', 'להוציא')}</button>` : ''}
     </li>`).join('');
   if (draft.firstBanker && !P(draft.firstBanker)) draft.firstBanker = '';
@@ -500,10 +498,10 @@ function lobbyRegions(){
     b: `<div class="panel"><h3>${L('Players', 'שחקנים')} (${S.players.length}/8)</h3><ul class="plist">${players}</ul></div>`,
     c: `<div class="panel">
           <h3>${L('Table rules', 'חוקי השולחן')}</h3>
-          <p style="margin:0">${L(`Everyone starts with <b>${S.settings.startChips}</b> chips.`, `כל אחד מתחיל עם <b>${S.settings.startChips}</b> ז'יטונים.`)}</p>
+          <p style="margin:0">${L(`Starting chips: <b>${S.settings.startChips}</b>. Each player's own amount is next to their name.`, `ז'יטוני פתיחה: <b>${S.settings.startChips}</b>. הסכום של כל שחקן מופיע ליד השם שלו.`)}</p>
           <p class="muted small" style="margin:4px 0 0">${rulesSummary(S.settings)}</p>
           ${host ? `
-            <button class="btn alt sm" data-act="settingsModal" style="margin-top:10px">${L('⚙ Change rules', '⚙ שינוי חוקים')}</button>
+            <div class="row" style="margin-top:10px;gap:8px"><button class="btn alt sm" data-act="settingsModal">${L('⚙ Change rules', '⚙ שינוי חוקים')}</button><button class="btn alt sm" data-act="chipsModal">${L("± Players' chips", "± ז'יטונים לשחקנים")}</button></div>
             <div class="field" style="margin:16px 0 12px"><label for="firstBanker">${L('First banker', 'בנקאי ראשון')}</label>
               <select id="firstBanker" data-change="firstBanker">${bankerOpts}</select></div>
             <button class="btn full" data-act="start" ${S.players.length<2?'disabled':''}>${S.players.length<2?L('Waiting for at least one more player…', 'מחכים לעוד שחקן אחד לפחות…'):L('Start the game', 'להתחיל את המשחק')}</button>
@@ -609,7 +607,7 @@ function actionsHtml(){
 
   if (S.phase === 'bank') {
     if (!isBanker()) return wrap(`<p class="center" style="margin:4px 0 10px">${L(`Waiting for <b>${esc(banker?.name||'')}</b> to open the bank…`, `מחכים ש<b>${esc(banker?.name||'')}</b> יפתח את הבנק…`)}</p><div class="center">${skipBtn(banker)}</div>${hostBankerRow()}`) + rebuyBtnWrap();
-    if (m.chips < 1) return wrap(`<div class="turn-banner center">${L("You're the banker", 'הבנק אצלך')}</div><p class="center">${L('You have no chips to put in the bank.', "אין לך ז'יטונים לשים בבנק.")}</p><div class="row">${S.settings.topUp==='off'?'':`<button class="btn" data-act="${S.settings.topUp==='anytime'?'chipsModal':'rebuy'}">${L('Take more chips', "לקחת עוד ז'יטונים")}</button>`}<button class="btn alt" data-act="closeBank">${L('Pass the bank on', 'להעביר את הבנק הלאה')}</button></div>${hostBankerRow()}`);
+    if (m.chips < 1) return wrap(`<div class="turn-banner center">${L("You're the banker", 'הבנק אצלך')}</div><p class="center">${L('You have no chips to put in the bank.', "אין לך ז'יטונים לשים בבנק.")}</p>${isHost() ? '' : `<p class="center muted small">${L('Only the host can give you chips.', "רק המארח יכול לתת לך ז'יטונים.")}</p>`}<div class="row">${isHost() ? `<button class="btn" data-act="chipsModal">${L("Players' chips", "ז'יטונים לשחקנים")}</button>` : ''}<button class="btn alt" data-act="closeBank">${L('Pass the bank on', 'להעביר את הבנק הלאה')}</button></div>${hostBankerRow()}`);
     if (draft.bank == null || draft.bank > m.chips) draft.bank = Math.min(m.chips, S.settings.startChips);
     draft.bank = Math.max(1, draft.bank);
     return wrap(`<div class="center">
@@ -699,7 +697,7 @@ function rulesHtml(){
       <li><b>הבנקאי</b> שם ז'יטונים בבנק. כל השאר משחקים מול הבנק, אחד אחרי השני, החל מהשחקן שמימין לבנקאי.</li>
       <li><b>כל הקלפים סודיים.</b> כל אחד מתחיל עם קלף אחד שרק הוא רואה, וכל קלף אחר כך מחולק באותה צורה.</li>
       <li><b>התור שלך:</b> מהמרים. לפני כל קלף חדש אפשר להשאיר את ההימור או לשנות אותו, לפי חוקי השולחן. אפשר לעצור מתי שרוצים.</li>
-      <li><b>חוקי השולחן:</b> המארח קובע את ההימור המקסימלי, בכמה אפשר להעלות או להוריד לכל קלף, ואם מותר לקחת עוד ז'יטונים. החוקים מופיעים בראש השולחן.</li>
+      <li><b>חוקי השולחן:</b> המארח קובע את ההימור המקסימלי, בכמה אפשר להעלות או להוריד לכל קלף, וכמה ז'יטונים יש לכל שחקן. החוקים מופיעים בראש השולחן.</li>
       <li><b>גבול הבנק:</b> כל ההימורים בשולחן ביחד לא יכולים להיות יותר ממה שיש בבנק.</li>
       <li><b>מעל 21</b> — מפסידים את ההימור מיד. <b>בדיוק 21</b> — מקבלים תשלום מיד.</li>
       <li><b>12</b> נחשב 12, 10 או 9 — המשחק בוחר את מה שהכי טוב לך.</li>
@@ -708,7 +706,7 @@ function rulesHtml(){
       <li><b>הבנקאי משחק אחרון</b> ויכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
       <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
-      <li>צריך עוד ז'יטונים? אם המארח מאפשר, לוקחים עוד — אלה ז'יטונים למשחק בלבד.</li>
+      <li><b>ז'יטונים:</b> רק המארח קובע כמה ז'יטונים יש לכל שחקן, לפני המשחק ובין סיבובים. אלה ז'יטונים למשחק בלבד.</li>
     </ul>
     <button class="btn full" data-act="closeModal">הבנתי</button>`;
   return `<h2>How to play</h2>
@@ -718,7 +716,7 @@ function rulesHtml(){
       <li><b>The banker</b> puts chips in the bank. Everyone else plays against the bank, one at a time, starting to the banker's right.</li>
       <li><b>All cards are secret.</b> Everyone starts with one card that only they can see, and every card after that is dealt the same way.</li>
       <li><b>Your turn:</b> place a bet. Before each new card you can keep your bet or change it, following this table's rules. Stop (stand) whenever you like.</li>
-      <li><b>Table rules:</b> the host decides the max bet, how much you can raise or lower per card, and whether players can take more chips. They're shown at the top of the table.</li>
+      <li><b>Table rules:</b> the host decides the max bet, how much you can raise or lower per card, and how many chips each player has. The rules are shown at the top of the table.</li>
       <li><b>The bank limit:</b> all the bets on the table together can't be more than the bank.</li>
       <li><b>Over 21</b> loses your bet straight away. <b>Exactly 21</b> is paid straight away.</li>
       <li><b>12s</b> count as 12, 10 or 9 — the game uses whichever is best for you.</li>
@@ -727,7 +725,7 @@ function rulesHtml(){
       <li><b>The banker plays last</b> and can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
       <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>
-      <li>Need more chips? If the host allows it, take more — it's play chips only.</li>
+      <li><b>Chips:</b> only the host decides how many chips each player has, before the game and between rounds. It's play chips only.</li>
     </ul>
     <button class="btn full" data-act="closeModal">Got it</button>`;
 }
@@ -805,11 +803,14 @@ document.addEventListener('click', e => {
     case 'closeModal': return closeModal();
     case 'settingsModal': return openModal(settingsModalHtml());
     case 'chipsModal': return openModal(chipsModalHtml());
-    case 'tkset': document.getElementById('tk-amt').value = v; return;
-    case 'takeChips': return act('chips', { amount: Number(document.getElementById('tk-amt').value) }).then(ok => { if (ok) { closeModal(); toast(L('Chips added.', "הז'יטונים נוספו."), true); } });
+    case 'saveChips': {
+      const chips = {};
+      for (const inp of document.querySelectorAll('[data-pid]')) chips[inp.dataset.pid] = inp.value;
+      return act('setChips', { chips }).then(ok => { if (ok) { closeModal(); toast(L('Chips saved.', "הז'יטונים נשמרו."), true); } });
+    }
     case 'saveSettings': {
       const val = id => document.getElementById(id)?.value;
-      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step'), topUp: val('st-topup') };
+      const body = { maxBet: val('st-max') ?? '', raiseMode: val('st-raise'), raiseStep: val('st-raise-step'), lowerMode: val('st-lower'), lowerStep: val('st-lower-step') };
       if (document.getElementById('st-start')) body.startChips = val('st-start');
       return act('settings', body).then(ok => { if (ok) { closeModal(); toast(L('Table rules saved.', 'חוקי השולחן נשמרו.'), true); } });
     }
@@ -839,7 +840,6 @@ document.addEventListener('click', e => {
     case 'elv-reject': return act('elvaroon', { reject: true });
     case 'next': return act('next');
     case 'closeBank': return act('closeBank');
-    case 'rebuy': return act('rebuy');
     case 'skip': return act('skip');
   }
 });
