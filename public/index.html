@@ -462,8 +462,9 @@ function statusOf(p){
 function skipBtn(target){
   if (!target || target.id === S.you) return '';
   const off = offlineMs(target) > 20000;
-  if (!off && !isHost()) return target.online ? '' : `<p class="muted small">${L(`${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.`, `נראה ש${esc(target.name)} לא מחובר. אם לא יחזור בקרוב, אפשר יהיה לדלג עליו.`)}</p>`;
-  return `<button class="btn alt sm" data-act="skip">${L(`Skip ${esc(target.name)}`, `לדלג על ${esc(target.name)}`)}${off ? L(' (offline)', ' (לא מחובר)') : ''}</button>`;
+  // Nobody (not even the host or banker) can skip a connected player; only someone offline for a while.
+  if (!off) return target.online ? '' : `<p class="muted small">${L(`${esc(target.name)} seems to be offline. If they don't come back soon you'll be able to skip them.`, `נראה ש${esc(target.name)} לא מחובר. אם לא יחזור בקרוב, אפשר יהיה לדלג עליו.`)}</p>`;
+  return `<button class="btn alt sm" data-act="skip">${L(`Skip ${esc(target.name)}`, `לדלג על ${esc(target.name)}`)}${L(' (offline)', ' (לא מחובר)')}</button>`;
 }
 function rebuyBtn(){
   const m = me();
@@ -955,6 +956,7 @@ function rulesHtml(){
       <li><b>ניצחון מיידי:</b> אם שני הקלפים הראשונים שלך הם „ראש” (2 או 11), או שני קלפי 12 — ניצחת מיד.</li>
       <li><b>אלווארון:</b> כשיש לך 11, אפשר להגיד „אלווארון” (הכפתור 🔄) לפני שלוקחים קלף. אם הקלף הזה הוא 11, הוא נזרק מיד ומקבלים את הקלף הבא. אם לא אמרת, ה-11 נשאר ביד. המארח יכול לכבות את החוק הזה.</li>
       <li><b>שינית את דעתך?</b> אחרי שעצרת, אפשר עדיין לקחת עוד קלף כל עוד הבנקאי לא לקח קלף.</li>
+      <li><b>דילוג:</b> אי אפשר לדלג על שחקן מחובר — לא המארח ולא הבנקאי. רק על שחקן שלא מחובר כבר 20 שניות אפשר לדלג.</li>
       <li><b>הבנקאי משחק אחרון.</b> הקלף הראשון של הבנקאי סודי, אבל כל קלף שהוא לוקח אחריו גלוי לכולם. הבנקאי יכול לעצור מתי שרוצה — אין חובה למשוך. כדי לנצח צריך לעבור את הסכום של הבנקאי. <b>תיקו — הבנקאי מנצח.</b> אם הבנקאי עובר את 21, כל ההימורים הפתוחים מנצחים.</li>
       <li><b>התשלום</b> אחד לאחד: מנצחים — מקבלים את ההימור בחזרה ועוד אותו סכום.</li>
       <li><b>כשהבנק נגמר,</b> תפקיד הבנקאי עובר לשחקן הבא מימין. בנקאי יכול גם להעביר את הבנק בין סיבובים, והמארח יכול לבחור בנקאי חדש.</li>
@@ -976,6 +978,7 @@ function rulesHtml(){
       <li><b>Natural:</b> if your first two cards are both Heads (2s and 11s), or two 12s, you win at once.</li>
       <li><b>Elvaroon:</b> when you're at 11, you can say “Elvaroon” (the 🔄 button) before taking a card. If that card is an 11, it is thrown away at once and you get the next card. If you didn't say it, an 11 stays in your hand. The host can turn this rule off.</li>
       <li><b>Changed your mind?</b> After you stand, you can still take another card as long as the banker hasn't taken a card yet.</li>
+      <li><b>Skipping:</b> nobody can skip a player who is connected — not the host and not the banker. Only a player who has been offline for 20 seconds can be skipped.</li>
       <li><b>The banker plays last.</b> The banker's first card stays secret, but every card the banker takes after it is shown to everyone. The banker can stop at any time — no forced draw. Beat the banker's total to win. <b>Ties go to the banker.</b> If the banker goes over 21, every bet still open wins.</li>
       <li><b>Payouts</b> are even money: win and you get your bet back plus the same again.</li>
       <li><b>When the bank runs out,</b> the banker role passes to the next player on the right. A banker can also pass the bank between rounds, and the host can choose a new banker.</li>

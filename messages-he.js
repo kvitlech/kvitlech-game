@@ -69,7 +69,7 @@ module.exports = {
   "The host set {}'s chips to {} (was {}).": "המארח שינה את הז'יטונים של {0} ל-{1} (היו {2}).",
   'There is nobody to skip.': 'אין על מי לדלג.',
   'Use the buttons to play your turn.': 'זה התור שלך — אפשר לשחק עם הכפתורים.',
-  '{} is still connected. Only the host can skip them.': '{0} עדיין מחובר. רק המארח יכול לדלג עליו.',
+  '{} is still connected, so nobody can skip them.': '{0} מחובר, ולכן אי אפשר לדלג עליו.',
   '{} was skipped.': 'דילגו על {0}.',
   'That player has already left.': 'השחקן הזה כבר יצא.',
   'Only the host can remove other players.': 'רק המארח יכול להוציא שחקנים אחרים.',

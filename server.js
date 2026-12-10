@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_PLAYERS = 8;
-const OFFLINE_SKIP_MS = 20000;          // others may skip a player offline this long
+const OFFLINE_SKIP_MS = 20000;          // a player offline this long may be skipped (nobody can skip a connected player)
 const ROOM_IDLE_MS = 3 * 60 * 60 * 1000; // empty rooms are removed after 3 hours
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -490,7 +490,7 @@ function skip(room, actor) {
   if (!target) fail(T`There is nobody to skip.`);
   if (target.id === actor.id) fail(T`Use the buttons to play your turn.`);
   const offline = target.conns === 0 && Date.now() - target.offlineSince > OFFLINE_SKIP_MS;
-  if (actor.id !== room.hostId && !offline) fail(T`${target.name} is still connected. Only the host can skip them.`);
+  if (!offline) fail(T`${target.name} is still connected, so nobody can skip them.`);
   if (room.phase === 'bank') return passBanker(room, T`${target.name} was skipped.`);
   if (room.pending) { room.deck.push(room.pending.card); room.pending = null; } // undo the undecided draw
   log(room, T`${target.name} was skipped.`);
